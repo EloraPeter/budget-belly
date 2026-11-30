@@ -25,4 +25,4 @@ The page loads Tailwind CSS and the Supabase JavaScript client from CDNs, so tho
 
 ## Current limitations
 
-This repository includes a database backup and a committed `node_modules` directory. Treat the backup as potentially sensitive and do not distribute it without checking its contents and ownership. Dependency folders should be installed from package manifests rather than committed. The current UI depends on a configured Supabase project and its database policies; a local static server alone does not provide a backend.
+The UI depends on a configured Supabase project and its database policies; a local static server alone does not provide a backend. Database backups are intentionally excluded from this repository. A backup was present in the public Git history, so treat its contents as exposed and review whether credentials or personal data need to be rotated or notified about. Removing the file from the current branch does not erase earlier Git history.
