@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const budgetValue = document.getElementById('budget-value');
 
   let userState = {
-    painLevel: 'none',
+    healthFocus: 'general',
     budget: 2000,
     energyLevel: 'normal',
     ingredients: [],
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let favorites = [];
   let blacklisted = [];
   let favoriteSort = 'name';
-  let favoriteFilter = { painLevel: 'all', tag: 'all' };
+  let favoriteFilter = { tag: 'all' };
   let currentUserId = null;
   let commentSubscriptions = {};
   let pollingIntervals = {};
@@ -377,7 +377,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedState = localStorage.getItem('userState');
     if (savedState) {
       userState = JSON.parse(savedState);
-      document.getElementById('pain-level').value = userState.painLevel;
+      userState.healthFocus = userState.healthFocus || 'general';
+      document.getElementById('health-focus').value = userState.healthFocus;
       budgetSlider.value = userState.budget;
       budgetValue.textContent = `₦${userState.budget}`;
       document.getElementById('energy-level').value = userState.energyLevel;
@@ -481,7 +482,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function filterMeals() {
     console.log('Filtering meals with userState:', userState);
     const filtered = meals.filter(meal => {
-      const painMatch = userState.painLevel === 'active' || meal.painLevel === userState.painLevel || meal.painLevel === 'none';
       const budgetMatch = meal.budget <= userState.budget;
       const energyMatch = userState.energyLevel === 'normal' ||
         (userState.energyLevel === 'low' && meal.timeToCook <= 30) ||
@@ -503,8 +503,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       const notBlacklisted = !blacklisted.some(item => item.name === meal.name && item.expires > Date.now());
-      console.log('Meal:', meal.name, { painMatch, budgetMatch, energyMatch, ingredientMatch, notBlacklisted });
-      return painMatch && budgetMatch && energyMatch && ingredientMatch && notBlacklisted;
+      console.log('Meal:', meal.name, { budgetMatch, energyMatch, ingredientMatch, notBlacklisted });
+      return budgetMatch && energyMatch && ingredientMatch && notBlacklisted;
     });
     console.log('Filtered meals:', filtered);
     return filtered;
@@ -513,9 +513,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function filterAndSortFavorites() {
     let favoriteMeals = meals.filter(meal => favorites.includes(meal.name));
 
-    if (favoriteFilter.painLevel !== 'all') {
-      favoriteMeals = favoriteMeals.filter(meal => meal.painLevel === favoriteFilter.painLevel);
-    }
     if (favoriteFilter.tag !== 'all') {
       favoriteMeals = favoriteMeals.filter(meal => meal.tags.includes(favoriteFilter.tag));
     }
@@ -590,10 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
         time,
         image: imageUrl,
         video: videoUrl,
-        tags: [
-          painLevel.toLowerCase() === 'none' ? 'pain-safe' : 'pain-trigger',
-          budget < 2000 ? 'low-cost' : 'moderate-cost'
-        ]
+        tags: [budget < 2000 ? 'low-cost' : 'moderate-cost']
       }).select().single();
       if (error) throw error;
 
@@ -760,7 +754,6 @@ document.addEventListener('DOMContentLoaded', () => {
           saves (id, user_id),
           comments (id, username, content, created_at)
         `)
-        .in('pain_level', [userState.painLevel, 'none'])
         .order('created_at', { ascending: false })
         .range(start, end);
 
@@ -892,7 +885,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   filterForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    userState.painLevel = document.getElementById('pain-level').value;
+    userState.healthFocus = document.getElementById('health-focus').value;
     userState.budget = parseInt(budgetSlider.value);
     userState.energyLevel = document.getElementById('energy-level').value;
     const ingredientsInput = document.getElementById('ingredients').value;
@@ -923,7 +916,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </button>
             </div>
             <div class="flex flex-wrap gap-2 mt-2">
-              ${meal.tags.map(tag => `<span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${tag}</span>`).join('')}
+              ${meal.tags.filter(tag => !/(pain-safe|pain-trigger|ulcer-safe)/i.test(tag)).map(tag => `<span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${tag}</span>`).join('')}
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">₦${meal.budget}</span>
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${meal.timeToCook} min</span>
             </div>
@@ -951,7 +944,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </svg>
             </button>
           </div>
-          <p class="text-gray-600 mb-4">Current Filters: Pain: ${userState.painLevel}, Budget: ₦${userState.budget}, Energy: ${userState.energyLevel}${userState.ingredients.length > 0 ? `, Ingredients: ${userState.excludeIngredients ? 'exclude ' : ''}${userState.ingredients.join(', ')}` : ''}</p>
+          <p class="text-gray-600 mb-4">Current filters: ${userState.healthFocus.replace('-', ' ')}, up to ₦${userState.budget}, ${userState.energyLevel} prep${userState.ingredients.length > 0 ? `, ${userState.excludeIngredients ? 'without ' : 'using '}${userState.ingredients.join(', ')}` : ''}</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 max-h-[calc(100vh-300px)] overflow-y-auto">
             ${mealCards}
           </div>
@@ -983,7 +976,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <button onclick="history.back()" class="text-teal-200 hover:text-white text-sm">Back</button>
         </header>
         <div class="bg-white p-6 rounded-b-lg shadow-md">
-          <p class="text-gray-600 mb-4">Discover new ulcer-safe recipes tailored to your pain level.</p>
+          <p class="text-gray-600 mb-4">Find meals that fit your budget, time, ingredients, and food preferences. Suggestions are not medical advice.</p>
           <div id="feed-content" class="space-y-4">
             ${skeletonCard.repeat(3)}
           </div>
@@ -993,7 +986,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     '/favorites': () => {
       const favoriteMeals = filterAndSortFavorites();
-      const uniqueTags = [...new Set(meals.flatMap(meal => meal.tags))];
+      const uniqueTags = [...new Set(meals.flatMap(meal => meal.tags).filter(tag => !/(pain-safe|pain-trigger|ulcer-safe)/i.test(tag)))];
       const mealCards = favoriteMeals.length > 0
         ? favoriteMeals.map(meal => `
           <div class="bg-white p-4 rounded-t-lg shadow-md cursor-pointer" data-recipe-id="${meal.id || ''}" data-source="${meal.source || 'json'}">
@@ -1005,7 +998,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </button>
             </div>
             <div class="flex flex-wrap gap-2 mt-2">
-              ${meal.tags.map(tag => `<span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${tag}</span>`).join('')}
+              ${meal.tags.filter(tag => !/(pain-safe|pain-trigger|ulcer-safe)/i.test(tag)).map(tag => `<span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${tag}</span>`).join('')}
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">₦${meal.budget}</span>
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${meal.timeToCook} min</span>
             </div>
@@ -1022,7 +1015,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <button onclick="history.back()" class="text-teal-200 hover:text-white text-sm">Back</button>
         </header>
         <div class="bg-white p-6 rounded-b-lg shadow-md">
-          <p class="text-gray-600 mb-4">Your favorite ulcer-safe meals.</p>
+          <p class="text-gray-600 mb-4">Your saved meals, ready to compare by cost and cooking time.</p>
           <div class="flex flex-wrap gap-4 mb-4">
             <div>
               <label for="sort-favorites" class="block text-sm font-medium text-gray-700">Sort by</label>
@@ -1030,15 +1023,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 <option value="name" ${favoriteSort === 'name' ? 'selected' : ''}>Name</option>
                 <option value="budget" ${favoriteSort === 'budget' ? 'selected' : ''}>Budget</option>
                 <option value="time" ${favoriteSort === 'time' ? 'selected' : ''}>Time to Cook</option>
-              </select>
-            </div>
-            <div>
-              <label for="filter-pain-level" class="block text-sm font-medium text-gray-700">Pain Level</label>
-              <select id="filter-pain-level" class="mt-1 block p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500">
-                <option value="all" ${favoriteFilter.painLevel === 'all' ? 'selected' : ''}>All</option>
-                <option value="none" ${favoriteFilter.painLevel === 'none' ? 'selected' : ''}>None</option>
-                <option value="mild" ${favoriteFilter.painLevel === 'mild' ? 'selected' : ''}>Mild</option>
-                <option value="active" ${favoriteFilter.painLevel === 'active' ? 'selected' : ''}>Active</option>
               </select>
             </div>
             <div>
@@ -1061,7 +1045,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <button onclick="history.back()" class="text-teal-200 hover:text-white text-sm">Back</button>
       </header>
       <div class="bg-white p-6 rounded-b-lg shadow-md">
-        <p class="text-gray-600 mb-4">Share your ulcer-safe recipe with the community.</p>
+        <p class="text-gray-600 mb-4">Share a budget-friendly meal idea. Please describe ingredients clearly; suitability varies by person.</p>
         <form id="recipe-form" class="space-y-4">
           <div>
             <label for="meal-username" class="block text-sm font-medium text-gray-700">Username (optional)</label>
@@ -1087,7 +1071,7 @@ document.addEventListener('DOMContentLoaded', () => {
                    placeholder="e.g., Boil water, add oats..."></textarea>
           </div>
           <div>
-            <label for="meal-pain-level" class="block text-sm font-medium text-gray-700">Pain Level</label>
+            <label for="meal-pain-level" class="block text-sm font-medium text-gray-700">Personal tolerance note (optional)</label>
             <select id="meal-pain-level" 
                     class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500">
               <option value="none">None</option>
@@ -1433,14 +1417,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (sortFavorites) {
       sortFavorites.addEventListener('change', (e) => {
         favoriteSort = e.target.value;
-        navigate();
-      });
-    }
-
-    const filterPainLevel = document.getElementById('filter-pain-level');
-    if (filterPainLevel) {
-      filterPainLevel.addEventListener('change', (e) => {
-        favoriteFilter.painLevel = e.target.value;
         navigate();
       });
     }
