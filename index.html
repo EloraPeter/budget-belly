@@ -67,14 +67,16 @@
             </div>
             <form id="filter-form" class="space-y-4">
                 <div>
-                    <label for="pain-level" class="block text-sm font-medium text-gray-700">Pain Level</label>
-                    <select id="pain-level"
+                    <label for="health-focus" class="block text-sm font-medium text-gray-700">Food preferences</label>
+                    <select id="health-focus"
                         class="mt-1 block w-full p-2 border border-gray-300 rounded focus:ring-teal-500 focus:border-teal-500">
-                        <option value="none">None</option>
-                        <option value="mild">Mild</option>
-                        <option value="active">Active</option>
+                        <option value="general">Everyday balanced meals</option>
+                        <option value="lower-sodium">Lower sodium preference</option>
+                        <option value="lower-sugar">Lower added sugar preference</option>
+                        <option value="gentle">Gentler flavors preference</option>
                     </select>
                 </div>
+                <p class="text-xs text-gray-500">This helps organize suggestions; it cannot determine whether a meal is medically suitable. Follow advice from your clinician or dietitian.</p>
                 <div>
                     <label for="budget" class="block text-sm font-medium text-gray-700">Budget (₦500–₦5000)</label>
                     <input type="range" id="budget" min="500" max="5000" step="100" value="2000" class="w-full mt-1">
