@@ -40,6 +40,8 @@
 #filter-modal { padding: 1rem; overflow-y: auto; z-index: 60; }
 #filter-modal > div { max-height: calc(100dvh - 2rem); overflow-y: auto; }
 #filter-modal input, #filter-modal select, #filter-modal button { min-height: 44px; }
+#account-modal { overflow-y: auto; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
+#account-modal input, #account-modal button { min-height: 44px; }
 #mobile-menu a, #mobile-menu button { min-height: 44px; }
 @media (max-width: 640px) {
   #main-content { padding-left: .75rem; padding-right: .75rem; }
@@ -47,5 +49,11 @@
   #content > header h1 { font-size: 1.2rem; line-height: 1.5rem; }
   #content > div.bg-white { padding: 1rem; }
   #filter-modal > div { padding: 1rem; }
+  #account-modal section { max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #account-modal input { font-size: 16px; }
   #toast { left: .75rem; right: .75rem; bottom: max(.75rem, env(safe-area-inset-bottom)); max-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

@@ -27,6 +27,7 @@
                 <a href="./relief-hub" class="hover:text-teal-200">Relief Hub</a>
                 <a href="./blogs" class="hover:text-teal-200">Blogs</a>
                 <a href="./settings" class="hover:text-teal-200">Settings</a>
+                <button id="account-button" class="bg-white text-teal-800 px-4 py-2 rounded hover:bg-teal-50" type="button">Save my plan</button>
                 <button id="filter-btn" class="bg-teal-700 px-4 py-2 rounded hover:bg-teal-800">
                     Filters
                 </button>
@@ -48,6 +49,7 @@
             <a href="./relief-hub" class="block py-2 hover:text-teal-200">Relief Hub</a>
             <a href="./blogs" class="block py-2 hover:text-teal-200">Blogs</a>
             <a href="./settings" class="block py-2 hover:text-teal-200">Settings</a>
+            <button id="mobile-account-button" class="bg-white text-teal-800 px-4 py-2 mt-2 rounded w-full text-left hover:bg-teal-50" type="button">Save my plan across devices</button>
             <button id="mobile-filter-btn"
                 class="bg-teal-800 px-4 py-2 mt-2 rounded w-full text-left hover:bg-teal-900">
                 Filters
@@ -123,6 +125,31 @@
             </form>
         </div>
     </div>
+    <div id="account-modal" class="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center hidden p-4" role="dialog" aria-modal="true" aria-labelledby="account-title">
+        <section class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md max-h-full overflow-y-auto">
+            <div class="flex justify-between items-start gap-4 mb-4">
+                <div>
+                    <h2 id="account-title" class="text-xl font-bold text-teal-900">Keep your meal plan</h2>
+                    <p id="account-status" class="text-sm text-gray-600 mt-1">Your plan is saved on this device.</p>
+                </div>
+                <button id="close-account-btn" type="button" class="text-gray-500 hover:text-gray-900" aria-label="Close account dialog">✕</button>
+            </div>
+            <form id="link-account-form" class="space-y-3">
+                <p class="text-sm text-gray-700">Add an email to keep this browser’s saved preferences and community identity, then use a sign-in link on your other devices.</p>
+                <label for="link-account-email" class="block text-sm font-medium text-gray-700">Email address</label>
+                <input id="link-account-email" type="email" autocomplete="email" required class="w-full border border-gray-300 rounded p-3" placeholder="you@example.com">
+                <button class="w-full bg-teal-700 text-white rounded p-3 hover:bg-teal-800" type="submit">Email me a sign-in link</button>
+            </form>
+            <form id="signin-account-form" class="space-y-3 border-t border-gray-200 mt-5 pt-5">
+                <h3 class="font-semibold text-gray-900">Already have an account?</h3>
+                <label for="signin-account-email" class="block text-sm font-medium text-gray-700">Email address</label>
+                <input id="signin-account-email" type="email" autocomplete="email" required class="w-full border border-gray-300 rounded p-3" placeholder="you@example.com">
+                <button class="w-full border border-teal-700 text-teal-800 rounded p-3 hover:bg-teal-50" type="submit">Send sign-in link</button>
+            </form>
+            <button id="signout-account-btn" class="hidden w-full mt-4 text-sm text-gray-600 underline" type="button">Sign out</button>
+            <p class="text-xs text-gray-500 mt-4">Cloud sync is optional. Your meal preferences, favorites, and temporary skips remain on this device if you stay signed out.</p>
+        </section>
+    </div>
     <main id="main-content" class="container mx-auto p-4">
         <div id="content" class="mt-4"></div>
     </main>
@@ -130,6 +157,7 @@
     <div id="toast" class="fixed bottom-4 right-4 hidden p-4 rounded-lg shadow-lg text-white max-w-sm"></div>
 
     <script defer src="./src/scripts/meal-preferences.js"></script>
+    <script defer src="./src/scripts/profile-sync.js"></script>
     <script defer src="./src/scripts/app.js"></script>
 </body>
 

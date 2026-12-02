@@ -36,6 +36,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let favoriteSort = 'name';
   let favoriteFilter = { tag: 'all' };
   let currentUserId = null;
+  let currentUser = null;
+  let profileSyncTimer = null;
   let commentSubscriptions = {};
   let pollingIntervals = {};
 
@@ -366,10 +368,155 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!session) {
       const { data, error } = await supabase.auth.signInAnonymously();
       if (error) throw error;
-      currentUserId = data.user.id;
+      currentUser = data.user;
     } else {
-      currentUserId = session.user.id;
+      currentUser = session.user;
     }
+    currentUserId = currentUser?.id || null;
+    updateAccountButton();
+  }
+
+  function isPermanentAccount() {
+    return Boolean(currentUser && !currentUser.is_anonymous);
+  }
+
+  function collectLocalProfile() {
+    const hasLegacyLocalProfile = Boolean(localStorage.getItem('userState') || localStorage.getItem('favorites') || localStorage.getItem('blacklisted'));
+    return {
+      userState,
+      favorites,
+      blacklisted,
+      updatedAt: localStorage.getItem('budgetBellyProfileUpdatedAt') ||
+        (hasLegacyLocalProfile ? new Date().toISOString() : new Date(0).toISOString())
+    };
+  }
+
+  function applyProfileSnapshot(profile) {
+    if (!profile || typeof profile !== 'object') return;
+    userState = { ...userState, ...(profile.userState || {}) };
+    favorites = Array.isArray(profile.favorites) ? profile.favorites : [];
+    blacklisted = Array.isArray(profile.blacklisted) ? profile.blacklisted : [];
+    localStorage.setItem('userState', JSON.stringify(userState));
+    localStorage.setItem('favorites', JSON.stringify(favorites));
+    localStorage.setItem('blacklisted', JSON.stringify(blacklisted));
+    localStorage.setItem('budgetBellyProfileUpdatedAt', profile.updatedAt || new Date().toISOString());
+    loadUserState();
+  }
+
+  async function syncProfileFromCloud(refreshView = false) {
+    if (!supabase || !isPermanentAccount() || !currentUserId) return;
+    const { data: savedProfile, error } = await supabase
+      .from('budget_belly_profiles')
+      .select('profile, updated_at')
+      .eq('user_id', currentUserId)
+      .maybeSingle();
+    if (error) throw error;
+
+    const local = collectLocalProfile();
+    if (!savedProfile) {
+      const { error: saveError } = await supabase.from('budget_belly_profiles').upsert({
+        user_id: currentUserId,
+        profile: local,
+        updated_at: local.updatedAt
+      });
+      if (saveError) throw saveError;
+      return;
+    }
+
+    const merged = window.BudgetBellyProfileSync.mergeProfiles(
+      local,
+      { ...savedProfile.profile, updatedAt: savedProfile.updated_at }
+    );
+    applyProfileSnapshot(merged);
+    const cloudProfile = { ...savedProfile.profile, updatedAt: savedProfile.updated_at };
+    if (JSON.stringify({ ...merged, updatedAt: '' }) !== JSON.stringify({ ...cloudProfile, updatedAt: '' })) {
+      const { error: saveError } = await supabase.from('budget_belly_profiles').upsert({
+        user_id: currentUserId,
+        profile: merged,
+        updated_at: merged.updatedAt
+      });
+      if (saveError) throw saveError;
+    }
+    if (refreshView) navigate();
+  }
+
+  function scheduleProfileSync() {
+    clearTimeout(profileSyncTimer);
+    if (!isPermanentAccount() || !supabase) return;
+    profileSyncTimer = setTimeout(() => {
+      syncProfileFromCloud().catch(error => {
+        console.warn('Budget Belly cloud sync failed; local preferences are still saved.', error);
+        showToast('Saved on this device. Cloud sync will retry when available.', 'error');
+      });
+    }, 700);
+  }
+
+  function saveLocalProfile() {
+    localStorage.setItem('budgetBellyProfileUpdatedAt', new Date().toISOString());
+    localStorage.setItem('userState', JSON.stringify(userState));
+    localStorage.setItem('favorites', JSON.stringify(favorites));
+    localStorage.setItem('blacklisted', JSON.stringify(blacklisted));
+    scheduleProfileSync();
+  }
+
+  function updateAccountButton() {
+    const label = isPermanentAccount() ? 'Account · synced' : 'Save my plan';
+    ['account-button', 'mobile-account-button'].forEach(id => {
+      const button = document.getElementById(id);
+      if (button) button.textContent = label;
+    });
+    const status = document.getElementById('account-status');
+    if (status) status.textContent = isPermanentAccount()
+      ? `Signed in as ${currentUser.email || 'your account'}. Your preferences sync when online.`
+      : 'Your plan is saved on this device.';
+    document.getElementById('signout-account-btn')?.classList.toggle('hidden', !isPermanentAccount());
+    document.getElementById('link-account-form')?.classList.toggle('hidden', isPermanentAccount());
+    document.getElementById('signin-account-form')?.classList.toggle('hidden', isPermanentAccount());
+  }
+
+  function openAccountModal() {
+    document.getElementById('account-modal').classList.remove('hidden');
+    updateAccountButton();
+  }
+
+  async function linkCurrentAccount(email) {
+    if (!supabase) throw new Error('Account services are currently unavailable. Your local plan is safe.');
+    if (!currentUser?.is_anonymous) throw new Error('This browser already has a permanent account. Use the sign-in form on another device.');
+    const { error } = await supabase.auth.updateUser(
+      { email: email.trim() },
+      { emailRedirectTo: window.location.href }
+    );
+    if (error) throw error;
+    showToast('Check your email to secure this browser’s account. Your current plan and community identity stay linked.');
+  }
+
+  async function sendAccountSignInLink(email) {
+    if (!supabase) throw new Error('Account services are currently unavailable. Your local plan is safe.');
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { emailRedirectTo: window.location.href, shouldCreateUser: false }
+    });
+    if (error) throw error;
+    showToast('Sign-in link sent. Open it on this device to sync your saved meal plan.');
+  }
+
+  async function signOutAccount() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) return showToast(error.message, 'error');
+    currentUser = null;
+    currentUserId = null;
+    try {
+      const { data, error: anonymousError } = await supabase.auth.signInAnonymously();
+      if (!anonymousError) {
+        currentUser = data.user;
+        currentUserId = data.user.id;
+      }
+    } catch (anonymousError) {
+      console.warn('Anonymous community session unavailable after sign-out.', anonymousError);
+    }
+    updateAccountButton();
+    showToast('Signed out. This device’s saved meal plan remains available.');
   }
 
   function loadUserState() {
@@ -389,7 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function saveUserState() {
-    localStorage.setItem('userState', JSON.stringify(userState));
+    saveLocalProfile();
   }
 
   function loadFavorites() {
@@ -400,7 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function saveFavorites() {
-    localStorage.setItem('favorites', JSON.stringify(favorites));
+    saveLocalProfile();
   }
 
   function loadBlacklisted() {
@@ -414,7 +561,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function saveBlacklisted() {
-    localStorage.setItem('blacklisted', JSON.stringify(blacklisted));
+    saveLocalProfile();
   }
 
   function toggleFavorite(mealName) {
@@ -866,7 +1013,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initAuth().catch(error => {
     currentUserId = null;
+    currentUser = null;
     console.warn('Account services are unavailable; continuing without an account.', error);
+  }).then(async () => {
+    updateAccountButton();
+    if (isPermanentAccount()) {
+      try {
+        await syncProfileFromCloud(true);
+      } catch (error) {
+        console.warn('Could not load the cloud meal plan; local preferences remain available.', error);
+        showToast('Could not sync this account yet. Your device copy is safe.', 'error');
+      }
+    }
   });
   loadUserState();
   loadFavorites();
@@ -875,6 +1033,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
   navToggle.addEventListener('click', () => {
     mobileMenu.classList.toggle('hidden');
+  });
+
+  document.getElementById('account-button').addEventListener('click', openAccountModal);
+  document.getElementById('mobile-account-button').addEventListener('click', () => {
+    mobileMenu.classList.add('hidden');
+    openAccountModal();
+  });
+  document.getElementById('close-account-btn').addEventListener('click', () => {
+    document.getElementById('account-modal').classList.add('hidden');
+  });
+  document.getElementById('account-modal').addEventListener('click', event => {
+    if (event.target.id === 'account-modal') event.currentTarget.classList.add('hidden');
+  });
+  document.getElementById('link-account-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await linkCurrentAccount(document.getElementById('link-account-email').value);
+    } catch (error) {
+      showToast(error.message || 'Could not link this account.', 'error');
+    }
+  });
+  document.getElementById('signin-account-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await sendAccountSignInLink(document.getElementById('signin-account-email').value);
+    } catch (error) {
+      showToast(error.message || 'Could not send a sign-in link.', 'error');
+    }
+  });
+  document.getElementById('signout-account-btn').addEventListener('click', signOutAccount);
+  window.addEventListener('focus', () => {
+    if (isPermanentAccount()) syncProfileFromCloud(true).catch(error => console.warn('Profile refresh failed.', error));
   });
 
   filterBtn.addEventListener('click', () => {

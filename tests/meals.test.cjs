@@ -5,6 +5,10 @@ const path = require('node:path');
 
 const meals = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/meals.json'), 'utf8'));
 const { matchesCuisine, matchesFoodPreference } = require('../src/scripts/meal-preferences.js');
+const { mergeProfiles } = require('../src/scripts/profile-sync.js');
+const app = fs.readFileSync(path.join(__dirname, '../src/scripts/app.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const profileMigration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202000000_budget_belly_profile_sync.sql'), 'utf8');
 
 test('bundled meals have usable budget, time, ingredient, and tag data', () => {
   assert.ok(meals.length >= 10);
@@ -21,6 +25,60 @@ test('bundled menu covers several cuisines without medical safety claims', () =>
   const cuisines = new Set(meals.map(meal => meal.cuisine).filter(Boolean));
   assert.ok(cuisines.size >= 4);
   assert.ok(meals.every(meal => !meal.tags.some(tag => /pain-safe|ulcer-safe/i.test(tag))));
+});
+
+test('profile sync combines favorites and keeps the newest preferences', () => {
+  const local = {
+    userState: { healthFocus: 'lower-sodium' },
+    favorites: ['Jollof rice', 'Beans'],
+    blacklisted: [{ name: 'Beans', expires: Date.now() + 60000 }],
+    updatedAt: '2026-12-01T10:00:00.000Z'
+  };
+  const cloud = {
+    userState: { healthFocus: 'lower-sugar' },
+    favorites: ['Beans', 'Oatmeal'],
+    blacklisted: [{ name: 'Beans', expires: Date.now() + 120000 }],
+    updatedAt: '2026-12-01T11:00:00.000Z'
+  };
+
+  const merged = mergeProfiles(local, cloud, '2026-12-01T12:00:00.000Z');
+  assert.equal(merged.userState.healthFocus, 'lower-sugar');
+  assert.deepEqual(merged.favorites, ['Beans', 'Oatmeal', 'Jollof rice']);
+  assert.equal(merged.blacklisted.length, 1);
+  assert.equal(merged.blacklisted[0].expires, cloud.blacklisted[0].expires);
+});
+
+test('profile sync uses local preferences when they are newer and drops expired skips', () => {
+  const merged = mergeProfiles({
+    userState: { cuisine: 'West African' },
+    favorites: ['Beans'],
+    blacklisted: [{ name: 'Old meal', expires: Date.now() - 1000 }],
+    updatedAt: '2026-12-01T12:00:00.000Z'
+  }, {
+    userState: { cuisine: 'all' },
+    favorites: [],
+    blacklisted: [],
+    updatedAt: '2026-12-01T11:00:00.000Z'
+  }, '2026-12-01T12:30:00.000Z');
+
+  assert.equal(merged.userState.cuisine, 'West African');
+  assert.deepEqual(merged.blacklisted, []);
+});
+
+test('account UI links anonymous sessions and offers returning-user email sign-in', () => {
+  assert.match(html, /id="link-account-form"/);
+  assert.match(html, /id="signin-account-form"/);
+  assert.match(html, /src="\.\/src\/scripts\/profile-sync\.js"/);
+  assert.match(app, /supabase\.auth\.updateUser\(/);
+  assert.match(app, /supabase\.auth\.signInWithOtp\(/);
+  assert.match(app, /syncProfileFromCloud/);
+});
+
+test('cloud meal profiles have owner-only policies and block anonymous sessions', () => {
+  assert.match(profileMigration, /enable row level security/i);
+  assert.match(profileMigration, /auth\.uid\(\)/i);
+  assert.match(profileMigration, /is_anonymous/i);
+  assert.match(profileMigration, /revoke all on public\.budget_belly_profiles from anon/i);
 });
 
 test('the menu includes a wider range of global cuisines and preference-tagged recipes', () => {
