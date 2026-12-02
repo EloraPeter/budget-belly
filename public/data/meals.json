@@ -691,5 +691,89 @@
     "steps": "Simmer lentils, diced potato, turmeric, and ginger until soft. Stir in spinach near the end and serve with rice if desired.",
     "cuisine": "South Asian inspired",
     "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Kenyan Sukuma Wiki and Ugali", "budget": 1900, "timeToCook": 30,
+    "ingredients": ["maize flour", "kale or collard greens", "tomato", "onion", "cooking oil", "water"],
+    "tags": ["low-cost", "vegetarian", "East African"],
+    "steps": "Cook maize flour with water into a firm ugali. Soften onion and tomato in a little oil, add sliced greens, cover until tender, and season to taste.",
+    "cuisine": "East African inspired", "preferenceTags": ["lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Ethiopian-Inspired Mild Red Lentils", "budget": 2100, "timeToCook": 35,
+    "ingredients": ["red lentils", "onion", "tomato", "garlic", "ginger", "paprika", "rice"],
+    "tags": ["low-cost", "vegetarian", "one-pot", "East African"],
+    "steps": "Soften onion, garlic, and ginger. Add tomato, paprika, rinsed red lentils, and water; simmer until soft and serve with rice. Keep hot pepper optional.",
+    "cuisine": "East African inspired", "preferenceTags": ["lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "South African Bean and Tomato Pot", "budget": 1800, "timeToCook": 25,
+    "ingredients": ["sugar beans", "tomato", "onion", "carrot", "paprika", "water"],
+    "tags": ["low-cost", "vegetarian", "batch-cook", "Southern African"],
+    "steps": "Soften onion and carrot, add tomato, cooked sugar beans, paprika, and a splash of water. Simmer until thick and serve with pap or rice. Choose unsalted beans when available.",
+    "cuisine": "Southern African inspired", "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Filipino-Inspired Mung Bean and Greens Stew", "budget": 2300, "timeToCook": 40,
+    "ingredients": ["mung beans", "spinach", "tomato", "onion", "garlic", "rice"],
+    "tags": ["low-cost", "vegetarian", "one-pot", "Southeast Asian"],
+    "steps": "Simmer mung beans until tender. Soften onion, garlic, and tomato in a separate pan, stir through the beans and greens, and serve with rice. Season to taste.",
+    "cuisine": "Southeast Asian inspired", "preferenceTags": ["lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Indonesian-Inspired Tempeh and Cabbage Rice Bowl", "budget": 2800, "timeToCook": 25,
+    "ingredients": ["tempeh", "rice", "cabbage", "carrot", "garlic", "ginger", "lime"],
+    "tags": ["quick", "vegetarian", "Southeast Asian"],
+    "steps": "Cook rice. Pan-cook sliced tempeh, cabbage, carrot, garlic, and ginger until tender; serve over rice with lime. Keep salty or sweet sauces separate for flexible seasoning.",
+    "cuisine": "Southeast Asian inspired", "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Mexican-Inspired Beans and Rice Bowl", "budget": 2000, "timeToCook": 20,
+    "ingredients": ["rice", "black beans", "corn", "tomato", "onion", "coriander"],
+    "tags": ["quick", "vegetarian", "Latin American"],
+    "steps": "Serve cooked rice with warmed beans, corn, tomato, onion, and coriander. Use no-salt-added beans where possible and add chili to taste.",
+    "cuisine": "Latin American inspired", "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Turkish-Inspired Red Lentil and Carrot Soup", "budget": 1900, "timeToCook": 30,
+    "ingredients": ["red lentils", "carrot", "potato", "onion", "cumin", "water"],
+    "tags": ["low-cost", "vegetarian", "one-pot", "West Asian"],
+    "steps": "Simmer rinsed red lentils with diced carrot, potato, onion, and cumin until soft. Mash for a thicker texture and adjust seasoning at the table.",
+    "cuisine": "Middle Eastern inspired", "preferenceTags": ["lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Greek-Inspired Chickpeas with Spinach", "budget": 2500, "timeToCook": 25,
+    "ingredients": ["chickpeas", "spinach", "onion", "garlic", "dill", "rice"],
+    "tags": ["quick", "vegetarian", "Mediterranean"],
+    "steps": "Soften onion and garlic, add chickpeas and a little water, then fold in spinach and dill until wilted. Serve with rice; keep added salt optional.",
+    "cuisine": "Mediterranean inspired", "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Caribbean Pumpkin and Red Bean Stew", "budget": 2600, "timeToCook": 35,
+    "ingredients": ["pumpkin", "red beans", "thyme", "onion", "coconut milk", "rice"],
+    "tags": ["one-pot", "vegetarian", "Caribbean"],
+    "steps": "Simmer pumpkin, onion, thyme, cooked beans, and a little coconut milk until soft and thick. Serve with rice; use unsalted beans when available.",
+    "cuisine": "Caribbean inspired", "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Vietnamese-Inspired Tofu and Vegetable Rice Plate", "budget": 2900, "timeToCook": 25,
+    "ingredients": ["tofu", "rice", "cabbage", "carrot", "cucumber", "ginger"],
+    "tags": ["quick", "vegetarian", "Southeast Asian"],
+    "steps": "Cook rice. Pan-cook tofu with ginger, then add cabbage and carrot until tender. Serve with cucumber and keep salty dipping sauce on the side.",
+    "cuisine": "Southeast Asian inspired", "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "South Asian Tomato and Egg Rice", "budget": 2100, "timeToCook": 20,
+    "ingredients": ["rice", "eggs", "tomato", "onion", "turmeric", "coriander"],
+    "tags": ["quick", "main", "South Asian"],
+    "steps": "Cook rice. Soften onion and tomato with a little turmeric, add beaten eggs and stir until set, then serve over rice with coriander. Adjust chili and salt to taste.",
+    "cuisine": "South Asian inspired", "preferenceTags": ["lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Jamaican-Inspired Rice and Peas", "budget": 2400, "timeToCook": 35,
+    "ingredients": ["rice", "kidney beans", "coconut milk", "thyme", "spring onion", "water"],
+    "tags": ["low-cost", "vegetarian", "Caribbean"],
+    "steps": "Simmer rice with cooked kidney beans, a little coconut milk, thyme, spring onion, and water until tender. Keep hot pepper optional and season to taste.",
+    "cuisine": "Caribbean inspired", "preferenceTags": ["lower-added-sugar-prep", "milder-seasoning-option"]
   }
 ]

@@ -6,6 +6,9 @@ const path = require('node:path');
 const meals = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/meals.json'), 'utf8'));
 const { matchesCuisine, matchesFoodPreference } = require('../src/scripts/meal-preferences.js');
 const { mergeProfiles } = require('../src/scripts/profile-sync.js');
+const journal = require('../src/scripts/meal-journal.js');
+require('../src/scripts/food-blog-guides.js');
+const foodBlogGuides = global.BudgetBellyFoodBlogGuides;
 const app = fs.readFileSync(path.join(__dirname, '../src/scripts/app.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const profileMigration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202000000_budget_belly_profile_sync.sql'), 'utf8');
@@ -98,6 +101,30 @@ test('food preferences only prioritize explicitly annotated preparation ideas', 
   assert.equal(matchesFoodPreference(meal, 'lower-sodium'), true);
   assert.equal(matchesFoodPreference(meal, 'lower-sugar'), false);
   assert.equal(matchesFoodPreference({ tags: ['low-sodium'] }, 'lower-sodium'), false);
+});
+
+test('the private meal journal validates, sorts, and deletes local entries', () => {
+  const first = journal.createEntry({ mealName: 'Rice and beans', loggedAt: '2026-12-02T12:00', response: 'Felt comfortable', note: 'A note' }, { id: 'first', now: new Date('2026-12-02T12:00:00Z') });
+  const second = journal.createEntry({ mealName: 'Lentil soup', loggedAt: '2026-12-02T13:00' }, { id: 'second' });
+  assert.equal(first.id, 'first');
+  assert.equal(journal.createEntry({ ...first, note: 'x'.repeat(600) }, { id: 'capped' }).note.length, journal.MAX_NOTE_LENGTH);
+  assert.throws(() => journal.createEntry({ mealName: '  ' }), /meal name/i);
+  const saved = journal.addEntry([first], second);
+  assert.deepEqual(saved.map(entry => entry.id), ['second', 'first']);
+  assert.deepEqual(journal.removeEntry(saved, 'second').map(entry => entry.id), ['first']);
+});
+
+test('food blog recommendations link to external publishers without copying full recipes', () => {
+  assert.ok(foodBlogGuides.length >= 6);
+  assert.ok(foodBlogGuides.every(guide => guide.title && guide.publisher && guide.region && guide.url.startsWith('https://')));
+});
+
+test('journal and wellbeing pages use private, non-diagnostic copy', () => {
+  assert.match(app, /not encrypted by Budget Belly, and are not uploaded/);
+  assert.match(app, /cannot diagnose a condition/);
+  assert.match(app, /NIDDK/);
+  assert.match(app, /CDC/);
+  assert.match(app, /NHLBI/);
 });
 
 test('the app exposes cuisine discovery and small-screen filter controls', () => {
