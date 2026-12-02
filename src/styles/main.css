@@ -35,3 +35,17 @@
   50% { opacity: 0.5; }
   100% { opacity: 1; }
 }
+
+/* Keep filter dialogs usable on short screens and improve touch targets. */
+#filter-modal { padding: 1rem; overflow-y: auto; z-index: 60; }
+#filter-modal > div { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+#filter-modal input, #filter-modal select, #filter-modal button { min-height: 44px; }
+#mobile-menu a, #mobile-menu button { min-height: 44px; }
+@media (max-width: 640px) {
+  #main-content { padding-left: .75rem; padding-right: .75rem; }
+  #content > header { gap: .75rem; align-items: flex-start; }
+  #content > header h1 { font-size: 1.2rem; line-height: 1.5rem; }
+  #content > div.bg-white { padding: 1rem; }
+  #filter-modal > div { padding: 1rem; }
+  #toast { left: .75rem; right: .75rem; bottom: max(.75rem, env(safe-area-inset-bottom)); max-width: none; }
+}

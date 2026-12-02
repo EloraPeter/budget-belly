@@ -611,5 +611,85 @@
       "East Asian inspired"
     ],
     "cuisine": "East Asian inspired"
+  },
+  {
+    "name": "Greek Lemon Lentil Soup",
+    "budget": 2400,
+    "timeToCook": 40,
+    "ingredients": ["brown lentils", "carrot", "onion", "lemon", "olive oil", "water"],
+    "tags": ["one-pot", "vegetarian", "Mediterranean"],
+    "steps": "Simmer lentils, carrot, and onion until tender. Finish with lemon and a little olive oil. Adjust seasoning to your needs.",
+    "cuisine": "Mediterranean inspired",
+    "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Caribbean Rice and Peas",
+    "budget": 2100,
+    "timeToCook": 35,
+    "ingredients": ["rice", "kidney beans", "coconut milk", "spring onion", "thyme", "water"],
+    "tags": ["one-pot", "vegetarian", "Caribbean"],
+    "steps": "Simmer rice, beans, coconut milk, thyme, and water until the rice is tender. Use unsalted beans when available and season to taste.",
+    "cuisine": "Caribbean inspired",
+    "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep"]
+  },
+  {
+    "name": "Mexican Black Bean and Corn Bowl",
+    "budget": 2300,
+    "timeToCook": 25,
+    "ingredients": ["rice", "black beans", "sweet corn", "tomato", "lime", "coriander"],
+    "tags": ["quick", "vegetarian", "Latin American"],
+    "steps": "Serve cooked rice with warmed beans and corn. Add chopped tomato, coriander, and lime. Choose no-salt-added beans when possible.",
+    "cuisine": "Latin American inspired",
+    "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Moroccan Chickpea Couscous",
+    "budget": 2600,
+    "timeToCook": 25,
+    "ingredients": ["couscous", "chickpeas", "carrot", "tomato", "cumin", "cinnamon"],
+    "tags": ["quick", "one-pot", "North African"],
+    "steps": "Steam couscous. Simmer chickpeas, carrot, tomato, cumin, and a small pinch of cinnamon until tender; serve together.",
+    "cuisine": "North African inspired",
+    "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Italian White Bean Tomato Pasta",
+    "budget": 2800,
+    "timeToCook": 30,
+    "ingredients": ["pasta", "white beans", "tomatoes", "garlic", "basil", "olive oil"],
+    "tags": ["one-pot", "vegetarian", "European"],
+    "steps": "Cook pasta. Simmer tomatoes and garlic, fold in beans, then combine with pasta and basil. Use low-sodium beans where available.",
+    "cuisine": "Southern European inspired",
+    "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Japanese Tofu and Vegetable Rice Bowl",
+    "budget": 3200,
+    "timeToCook": 30,
+    "ingredients": ["rice", "tofu", "cabbage", "carrot", "spring onion", "ginger"],
+    "tags": ["quick", "vegetarian", "East Asian"],
+    "steps": "Cook rice. Pan-cook tofu and vegetables until tender, season lightly, and serve over rice. Keep any salty dipping sauce separate.",
+    "cuisine": "East Asian inspired",
+    "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "Middle Eastern Chickpea and Cucumber Pita",
+    "budget": 2500,
+    "timeToCook": 20,
+    "ingredients": ["pita bread", "chickpeas", "cucumber", "plain yoghurt", "lemon", "parsley"],
+    "tags": ["quick", "vegetarian", "Middle Eastern"],
+    "steps": "Mash chickpeas with lemon and parsley. Fill pita with the chickpea mix, cucumber, and plain yoghurt. Season to taste.",
+    "cuisine": "Middle Eastern inspired",
+    "preferenceTags": ["lower-added-sugar-prep", "milder-seasoning-option"]
+  },
+  {
+    "name": "South Asian Spinach and Potato Dal",
+    "budget": 2200,
+    "timeToCook": 35,
+    "ingredients": ["red lentils", "potato", "spinach", "turmeric", "ginger", "water"],
+    "tags": ["one-pot", "vegetarian", "South Asian"],
+    "steps": "Simmer lentils, diced potato, turmeric, and ginger until soft. Stir in spinach near the end and serve with rice if desired.",
+    "cuisine": "South Asian inspired",
+    "preferenceTags": ["lower-sodium-prep", "lower-added-sugar-prep", "milder-seasoning-option"]
   }
 ]
