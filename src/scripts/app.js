@@ -42,6 +42,24 @@ document.addEventListener('DOMContentLoaded', () => {
   let pollingIntervals = {};
 
   let blogFilter = { tag: 'all' };
+  const mealJournalApi = window.BudgetBellyMealJournal;
+  let mealJournal = (() => {
+    try {
+      return mealJournalApi.normalizeEntries(JSON.parse(localStorage.getItem('budgetBellyMealJournal') || '[]'));
+    } catch {
+      return [];
+    }
+  })();
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>\"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+  }
+
+  function saveMealJournal() {
+    localStorage.setItem('budgetBellyMealJournal', JSON.stringify(mealJournal));
+  }
 
   async function handleBlogSubmit(e) {
     e.preventDefault();
@@ -1259,25 +1277,25 @@ document.addEventListener('DOMContentLoaded', () => {
           <div>
             <label for="meal-name" class="block text-sm font-medium text-gray-700">Meal Name</label>
             <input type="text" id="meal-name" required
-              class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500" 
+              class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500"
               placeholder="e.g., Creamy Oatmeal">
           </div>
           <div>
             <label for="meal-ingredients" class="block text-sm font-medium text-gray-700">Ingredients (comma-separated)</label>
             <input type="text" id="meal-ingredients" required
-                   class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500" 
+                   class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500"
                    placeholder="e.g., oats, milk, banana">
           </div>
           <div>
             <label for="meal-steps" class="block text-sm font-medium text-gray-700">Steps</label>
             <textarea id="meal-steps" required
-                   class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500" 
-                   rows="4" 
+                   class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500"
+                   rows="4"
                    placeholder="e.g., Boil water, add oats..."></textarea>
           </div>
           <div>
             <label for="meal-pain-level" class="block text-sm font-medium text-gray-700">Personal tolerance note (optional)</label>
-            <select id="meal-pain-level" 
+            <select id="meal-pain-level"
                     class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500">
               <option value="none">None</option>
               <option value="mild">Mild</option>
@@ -1286,7 +1304,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div>
             <label for="meal-budget" class="block text-sm font-medium text-gray-700">Price (₦)</label>
-            <select id="meal-budget" 
+            <select id="meal-budget"
                     class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500">
               <option value="500">₦500</option>
               <option value="1000">₦1000</option>
@@ -1297,7 +1315,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div>
             <label for="meal-time" class="block text-sm font-medium text-gray-700">Time to Cook (minutes)</label>
-            <select id="meal-time" 
+            <select id="meal-time"
                     class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg focus:ring-teal-500 focus:border-teal-500">
               <option value="5">5 min</option>
               <option value="10">10 min</option>
@@ -1309,46 +1327,95 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div>
             <label for="meal-image" class="block text-sm font-medium text-gray-700">Image (optional)</label>
-            <input type="file" id="meal-image" accept="image/*" 
+            <input type="file" id="meal-image" accept="image/*"
                    class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg">
           </div>
           <div>
             <label for="meal-video" class="block text-sm font-medium text-gray-700">Video (optional)</label>
-            <input type="file" id="meal-video" accept="video/*" 
+            <input type="file" id="meal-video" accept="video/*"
                    class="mt-1 block w-full p-2 border border-gray-300 rounded-t-lg">
           </div>
           <button type="submit" class="w-full bg-teal-600 text-white p-2 rounded-t-lg hover:bg-teal-700">Submit Recipe</button>
         </form>
       </div>
     `,
-    '/my-log': () => `
+    '/my-log': () => {
+      const localTime = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      const entries = mealJournal.map(entry => `
+        <article class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="font-semibold text-teal-800">${escapeHtml(entry.mealName)}</h2>
+              <p class="text-sm text-gray-500">${escapeHtml(new Date(entry.loggedAt).toLocaleString())}</p>
+            </div>
+            <button class="delete-journal-entry rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50" type="button" data-entry-id="${escapeHtml(entry.id)}" aria-label="Delete ${escapeHtml(entry.mealName)} entry">Delete</button>
+          </div>
+          ${entry.response && entry.response !== 'not-noted' ? `<p class="mt-3 text-sm text-gray-700">Personal note: ${escapeHtml(entry.response)}</p>` : ''}
+          ${entry.note ? `<p class="mt-2 whitespace-pre-wrap text-sm text-gray-600">${escapeHtml(entry.note)}</p>` : ''}
+        </article>
+      `).join('');
+      return `
       <header class="bg-teal-700 text-white p-4 rounded-t-lg flex justify-between items-center">
-        <h1 class="text-2xl font-bold">My Log</h1>
+        <h1 class="text-2xl font-bold">My Meal Journal</h1>
         <button onclick="history.back()" class="text-teal-200 hover:text-white text-sm">Back</button>
       </header>
-      <div class="bg-white p-6 rounded-b-lg shadow-md">
-        <p class="text-gray-600">Track what you ate and how it affected your stomach.</p>
-        <div class="mt-4">
-          <div class="bg-gray-100 p-4 rounded-t-lg">Log Entry 1</div>
-          <div class="bg-gray-100 p-4 rounded-t-lg mt-2">Log Entry 2</div>
-        </div>
+      <div class="rounded-b-lg bg-white p-6 shadow-md">
+        <p class="mb-5 text-sm text-gray-600">Log meals and personal notes on this device. Entries stay in this browser’s local storage, are not encrypted by Budget Belly, and are not uploaded. Anyone with access to this browser profile may be able to read them, so avoid notes you do not want stored here.</p>
+        <form id="meal-journal-form" class="mb-8 grid grid-cols-1 gap-4 rounded-xl bg-teal-50 p-4 sm:grid-cols-2">
+          <div>
+            <label for="journal-meal" class="mb-1 block text-sm font-medium text-gray-800">Meal or snack</label>
+            <input id="journal-meal" name="mealName" required maxlength="100" class="w-full rounded-lg border border-gray-300 bg-white p-3" placeholder="e.g., beans and rice">
+          </div>
+          <div>
+            <label for="journal-date" class="mb-1 block text-sm font-medium text-gray-800">When did you eat it?</label>
+            <input id="journal-date" name="loggedAt" type="datetime-local" value="${localTime}" required class="w-full rounded-lg border border-gray-300 bg-white p-3">
+          </div>
+          <div>
+            <label for="journal-response" class="mb-1 block text-sm font-medium text-gray-800">Optional personal check-in</label>
+            <select id="journal-response" name="response" class="w-full rounded-lg border border-gray-300 bg-white p-3">
+              <option value="not-noted">Skip this</option><option value="Felt comfortable">Felt comfortable</option><option value="Noticed discomfort">Noticed discomfort</option><option value="Not sure">Not sure</option>
+            </select>
+          </div>
+          <div>
+            <label for="journal-note" class="mb-1 block text-sm font-medium text-gray-800">Notes (optional)</label>
+            <textarea id="journal-note" name="note" maxlength="500" rows="2" class="w-full rounded-lg border border-gray-300 bg-white p-3" placeholder="Portion, ingredients, or anything you want to remember"></textarea>
+          </div>
+          <button type="submit" class="min-h-11 rounded-lg bg-teal-700 px-4 py-3 font-semibold text-white hover:bg-teal-800 sm:col-span-2">Save journal entry</button>
+        </form>
+        <div class="mb-3 flex items-center justify-between gap-3"><h2 class="text-lg font-bold text-gray-900">Recent entries</h2><span class="text-sm text-gray-500">${mealJournal.length} saved</span></div>
+        <div class="space-y-3">${entries || '<p class="rounded-xl border border-dashed border-gray-300 p-6 text-center text-gray-500">Your journal is empty. Add a meal above when you want to start tracking.</p>'}</div>
       </div>
-    `,
+    `;
+    },
     '/relief-hub': () => `
       <header class="bg-teal-700 text-white p-4 rounded-t-lg flex justify-between items-center">
-        <h1 class="text-2xl font-bold">Relief Hub</h1>
+        <h1 class="text-2xl font-bold">Food & Wellbeing Guide</h1>
         <button onclick="history.back()" class="text-teal-200 hover:text-white text-sm">Back</button>
       </header>
-      <div class="bg-white p-6 rounded-b-lg shadow-md">
-        <p class="text-gray-600">Find quick relief tips, soothing teas, and emergency meals.</p>
-        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-gray-100 p-4 rounded-t-lg">Relief Tip 1</div>
-          <div class="bg-gray-100 p-4 rounded-t-lg">Relief Tip 2</div>
+      <div class="rounded-b-lg bg-white p-6 shadow-md">
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <h2 class="font-semibold text-amber-950">Personal food choices are individual</h2>
+          <p class="mt-1 text-sm text-amber-900">Budget Belly can help organize affordable meals and preferences. It cannot diagnose a condition, predict symptoms, or decide that a meal is safe for you. Follow your clinician’s or dietitian’s plan.</p>
         </div>
+        <h2 class="mt-7 text-xl font-bold text-gray-900">Reliable starting points</h2>
+        <div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <a class="rounded-xl border border-gray-200 p-4 hover:border-teal-500" href="https://www.niddk.nih.gov/health-information/digestive-diseases/peptic-ulcers-stomach-ulcers/eating-diet-nutrition" target="_blank" rel="noopener noreferrer"><span class="font-semibold text-teal-800">Peptic ulcers and eating</span><span class="mt-1 block text-sm text-gray-600">NIDDK explains that a special diet is not recommended to prevent or treat peptic ulcers.</span></a>
+          <a class="rounded-xl border border-gray-200 p-4 hover:border-teal-500" href="https://www.cdc.gov/diabetes/healthy-eating/diabetes-meal-planning.html" target="_blank" rel="noopener noreferrer"><span class="font-semibold text-teal-800">Diabetes meal planning</span><span class="mt-1 block text-sm text-gray-600">CDC discusses individualized meal plans, portions, carbohydrates, and the plate method.</span></a>
+          <a class="rounded-xl border border-gray-200 p-4 hover:border-teal-500" href="https://www.nhlbi.nih.gov/health/dash-eating-plan" target="_blank" rel="noopener noreferrer"><span class="font-semibold text-teal-800">DASH eating plan</span><span class="mt-1 block text-sm text-gray-600">NHLBI shares information about the DASH pattern and sodium choices.</span></a>
+        </div>
+        <p class="mt-5 text-xs text-gray-500">Health information can change and may not fit your personal needs. Talk with a qualified health professional before making condition-specific changes to your diet.</p>
       </div>
     `,
     '/blogs': () => {
       const uniqueTags = ['Trigger', 'Comfort', 'Budget Hack'];
+      const externalGuides = (window.BudgetBellyFoodBlogGuides || []).map(guide => `
+        <article class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wide text-teal-700">${escapeHtml(guide.region)}</p>
+          <h2 class="mt-2 font-semibold text-gray-900">${escapeHtml(guide.title)}</h2>
+          <p class="mt-2 text-sm text-gray-600">${escapeHtml(guide.description)}</p>
+          <a class="mt-4 inline-flex min-h-11 items-center font-semibold text-teal-800 underline" href="${escapeHtml(guide.url)}" target="_blank" rel="noopener noreferrer">Read at ${escapeHtml(guide.publisher)} ↗</a>
+        </article>
+      `).join('');
       return `
     <header class="bg-teal-700 text-white p-4 rounded-t-lg flex justify-between items-center">
       <h1 class="text-2xl font-bold">Blogs</h1>
@@ -1358,7 +1425,14 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     </header>
     <div class="bg-white p-6 rounded-b-lg shadow-md">
-      <p class="text-gray-600 mb-4">Share and read community stories and experiences.</p>
+      <section aria-labelledby="food-blog-guides-title" class="mb-8">
+        <h2 id="food-blog-guides-title" class="text-xl font-bold text-gray-900">Recipe inspiration from food blogs</h2>
+        <p class="my-2 text-sm text-gray-600">Browse recipes from independent cooks around the world. Each link opens the original publisher for full ingredients and instructions; prices and availability will differ where you shop.</p>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">${externalGuides}</div>
+      </section>
+      <section aria-labelledby="community-stories-title" class="border-t border-gray-200 pt-6">
+      <h2 id="community-stories-title" class="text-xl font-bold text-gray-900">Community stories</h2>
+      <p class="text-gray-600 mb-4">Share and read personal food experiences. Community posts are personal stories, not medical advice.</p>
       <form id="blog-form" class="space-y-4 mb-6 hidden">
         <div>
           <label for="blog-username" class="block text-sm font-medium text-gray-700">Username (optional)</label>
@@ -1393,6 +1467,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="skeleton-card"></div>
       </div>
       <button id="load-more-blogs" class="mt-4 w-full bg-teal-600 text-white p-2 rounded hover:bg-teal-700 hidden">Load More</button>
+      </section>
     </div>
   `;
     },
@@ -1617,6 +1692,37 @@ document.addEventListener('DOMContentLoaded', () => {
     if (recipeForm) {
       recipeForm.addEventListener('submit', handleRecipeSubmit);
     }
+
+    const mealJournalForm = document.getElementById('meal-journal-form');
+    if (mealJournalForm) {
+      mealJournalForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const formData = new FormData(mealJournalForm);
+        try {
+          const entry = mealJournalApi.createEntry({
+            mealName: formData.get('mealName'),
+            loggedAt: formData.get('loggedAt'),
+            response: formData.get('response'),
+            note: formData.get('note')
+          });
+          mealJournal = mealJournalApi.addEntry(mealJournal, entry);
+          saveMealJournal();
+          showToast('Journal entry saved on this device.');
+          navigate();
+        } catch (error) {
+          showToast(error.message || 'Could not save this entry.', 'error');
+        }
+      });
+    }
+
+    document.querySelectorAll('.delete-journal-entry').forEach(button => {
+      button.addEventListener('click', () => {
+        mealJournal = mealJournalApi.removeEntry(mealJournal, button.dataset.entryId);
+        saveMealJournal();
+        showToast('Journal entry deleted.');
+        navigate();
+      });
+    });
 
     const sortFavorites = document.getElementById('sort-favorites');
     if (sortFavorites) {
