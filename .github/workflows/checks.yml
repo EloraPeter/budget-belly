@@ -16,4 +16,4 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Check application script syntax
-        run: node --check src/scripts/app.js && node --check src/scripts/meal-preferences.js
+        run: node --check src/scripts/app.js && node --check src/scripts/meal-preferences.js && node --check src/scripts/profile-sync.js
