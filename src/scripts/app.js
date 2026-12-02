@@ -1,21 +1,15 @@
 document.addEventListener('DOMContentLoaded', () => {
-  if (!window.supabase) {
-    console.error('Supabase SDK not loaded. Check CDN.');
-    showToast('Failed to load Supabase. Please refresh the page.', 'error');
-    return;
-  }
-
   let supabase;
   try {
+    if (!window.supabase) throw new Error('Community services are unavailable');
     supabase = window.supabase.createClient(
       'https://jltpyjmgurmjvmnquzsz.supabase.co',
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpsdHB5am1ndXJtanZtbnF1enN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTAwNzg2MzcsImV4cCI6MjA2NTY1NDYzN30.N5uvcHEcID7cURKwVNg9D916hAE6V7I6MM2coIQ2Ee8'
     );
     console.log('Supabase initialized:', supabase);
   } catch (error) {
-    console.error('Supabase initialization failed:', error);
-    showToast('Failed to initialize Supabase. Please try again later.', 'error');
-    return;
+    console.warn('Community services unavailable; continuing with local meals and saved preferences.', error);
+    supabase = null;
   }
 
   const navToggle = document.getElementById('nav-toggle');
@@ -30,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let userState = {
     healthFocus: 'general',
+    cuisine: 'all',
     budget: 2000,
     energyLevel: 'normal',
     ingredients: [],
@@ -363,6 +358,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function initAuth() {
+    if (!supabase) {
+      currentUserId = null;
+      return;
+    }
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
       const { data, error } = await supabase.auth.signInAnonymously();
@@ -379,6 +378,8 @@ document.addEventListener('DOMContentLoaded', () => {
       userState = JSON.parse(savedState);
       userState.healthFocus = userState.healthFocus || 'general';
       document.getElementById('health-focus').value = userState.healthFocus;
+      userState.cuisine = userState.cuisine || 'all';
+      document.getElementById('cuisine').value = userState.cuisine;
       budgetSlider.value = userState.budget;
       budgetValue.textContent = `₦${userState.budget}`;
       document.getElementById('energy-level').value = userState.energyLevel;
@@ -438,11 +439,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch('./public/data/meals.json');
       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
       const jsonMeals = await response.json();
-      console.log('JSON meals:', jsonMeals);
+      meals = jsonMeals;
 
+      if (!supabase) {
+        if (window.location.pathname.endsWith('/home') || window.location.pathname === '/') navigate();
+        return;
+      }
       const { data: supabaseMeals, error } = await supabase.from('recipes').select('*');
       if (error) throw error;
-      console.log('Supabase meals:', supabaseMeals);
 
       const supabaseFormattedMeals = supabaseMeals.map(meal => ({
         name: meal.name,
@@ -461,20 +465,18 @@ document.addEventListener('DOMContentLoaded', () => {
       }));
 
       meals = [...jsonMeals, ...supabaseFormattedMeals];
-      console.log('All meals:', meals);
+      if (window.location.pathname.endsWith('/home') || window.location.pathname === '/') navigate();
     } catch (error) {
-      console.error('Error loading meals:', error);
-      meals = [];
+      console.error('Error loading community meals; bundled meals remain available:', error);
+      if (meals.length && (window.location.pathname.endsWith('/home') || window.location.pathname === '/')) navigate();
       if (window.location.pathname === '/home') {
-        document.getElementById('content').innerHTML = `
-          <header class="bg-teal-700 text-white p-4 rounded-t-lg flex justify-between items-center">
-            <h1 class="text-2xl font-bold">Meal Suggestions</h1>
-            <button onclick="history.back()" class="text-teal-200 hover:text-white text-sm">Back</button>
-          </header>
-          <div class="bg-white p-6 rounded-b-lg shadow-md">
-            <p class="text-gray-600">Unable to load meals. Please try again later.</p>
-          </div>
-        `;
+        if (!meals.length) {
+          document.getElementById('content').innerHTML = `
+            <div class="bg-white p-6 rounded-b-lg shadow-md" role="alert">
+              <p class="text-gray-600">Unable to load meals right now. Please check your connection and try again.</p>
+            </div>
+          `;
+        }
       }
     }
   }
@@ -482,6 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function filterMeals() {
     console.log('Filtering meals with userState:', userState);
     const filtered = meals.filter(meal => {
+      const cuisineMatch = window.BudgetBellyPreferences.matchesCuisine(meal, userState.cuisine);
       const budgetMatch = meal.budget <= userState.budget;
       const energyMatch = userState.energyLevel === 'normal' ||
         (userState.energyLevel === 'low' && meal.timeToCook <= 30) ||
@@ -504,8 +507,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const notBlacklisted = !blacklisted.some(item => item.name === meal.name && item.expires > Date.now());
       console.log('Meal:', meal.name, { budgetMatch, energyMatch, ingredientMatch, notBlacklisted });
-      return budgetMatch && energyMatch && ingredientMatch && notBlacklisted;
+      return cuisineMatch && budgetMatch && energyMatch && ingredientMatch && notBlacklisted;
     });
+    if (userState.healthFocus !== 'general') {
+      const { matchesFoodPreference } = window.BudgetBellyPreferences;
+      filtered.sort((a, b) => Number(matchesFoodPreference(b, userState.healthFocus)) - Number(matchesFoodPreference(a, userState.healthFocus)));
+    }
     console.log('Filtered meals:', filtered);
     return filtered;
   }
@@ -857,7 +864,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  initAuth();
+  initAuth().catch(error => {
+    currentUserId = null;
+    console.warn('Account services are unavailable; continuing without an account.', error);
+  });
   loadUserState();
   loadFavorites();
   loadBlacklisted();
@@ -886,6 +896,7 @@ document.addEventListener('DOMContentLoaded', () => {
   filterForm.addEventListener('submit', (e) => {
     e.preventDefault();
     userState.healthFocus = document.getElementById('health-focus').value;
+    userState.cuisine = document.getElementById('cuisine').value;
     userState.budget = parseInt(budgetSlider.value);
     userState.energyLevel = document.getElementById('energy-level').value;
     const ingredientsInput = document.getElementById('ingredients').value;
@@ -917,6 +928,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="flex flex-wrap gap-2 mt-2">
               ${meal.tags.filter(tag => !/(pain-safe|pain-trigger|ulcer-safe)/i.test(tag)).map(tag => `<span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${tag}</span>`).join('')}
+              <span class="bg-amber-100 text-amber-900 text-xs px-2 py-1 rounded">${meal.cuisine || 'Everyday'}</span>
+              ${window.BudgetBellyPreferences.matchesFoodPreference(meal, userState.healthFocus) ? `<span class="bg-emerald-100 text-emerald-900 text-xs px-2 py-1 rounded">Prep option · ${userState.healthFocus.replace('-', ' ')}</span>` : ''}
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">₦${meal.budget}</span>
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${meal.timeToCook} min</span>
             </div>
@@ -944,7 +957,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </svg>
             </button>
           </div>
-          <p class="text-gray-600 mb-4">Current filters: ${userState.healthFocus.replace('-', ' ')}, up to ₦${userState.budget}, ${userState.energyLevel} prep${userState.ingredients.length > 0 ? `, ${userState.excludeIngredients ? 'without ' : 'using '}${userState.ingredients.join(', ')}` : ''}</p>
+          <p class="text-gray-600 mb-4">Current filters: ${userState.cuisine === 'all' ? 'any cuisine' : userState.cuisine}, ${userState.healthFocus.replace('-', ' ')}, up to ₦${userState.budget}, ${userState.energyLevel} prep${userState.ingredients.length > 0 ? `, ${userState.excludeIngredients ? 'without ' : 'using '}${userState.ingredients.join(', ')}` : ''}</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 max-h-[calc(100vh-300px)] overflow-y-auto">
             ${mealCards}
           </div>
@@ -999,6 +1012,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="flex flex-wrap gap-2 mt-2">
               ${meal.tags.filter(tag => !/(pain-safe|pain-trigger|ulcer-safe)/i.test(tag)).map(tag => `<span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${tag}</span>`).join('')}
+              <span class="bg-amber-100 text-amber-900 text-xs px-2 py-1 rounded">${meal.cuisine || 'Everyday'}</span>
+              ${window.BudgetBellyPreferences.matchesFoodPreference(meal, userState.healthFocus) ? `<span class="bg-emerald-100 text-emerald-900 text-xs px-2 py-1 rounded">Prep option · ${userState.healthFocus.replace('-', ' ')}</span>` : ''}
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">₦${meal.budget}</span>
               <span class="bg-teal-100 text-teal-800 text-xs px-2 py-1 rounded">${meal.timeToCook} min</span>
             </div>

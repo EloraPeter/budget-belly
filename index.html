@@ -4,10 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Budget Belly</title>
+    <title>Budget Belly — affordable meals that fit your life</title>
+    <meta name="description" content="Explore affordable meals, filter by cuisine and cooking preferences, and save ideas that work for your week.">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="icon" href="/public/images/favicon.ico">
+    <link rel="icon" href="./public/images/favicon.ico">
     <link rel="stylesheet" href="./src/styles/main.css">
 </head>
 
@@ -76,6 +77,21 @@
                         <option value="gentle">Gentler flavors preference</option>
                     </select>
                 </div>
+                <div>
+                    <label for="cuisine" class="block text-sm font-medium text-gray-700">Cuisine</label>
+                    <select id="cuisine" class="mt-1 block w-full p-2 border border-gray-300 rounded focus:ring-teal-500 focus:border-teal-500">
+                        <option value="all">Any cuisine</option>
+                        <option value="West African">West African</option>
+                        <option value="South Asian">South Asian</option>
+                        <option value="East Asian">East Asian</option>
+                        <option value="Mediterranean">Mediterranean</option>
+                        <option value="Latin American">Latin American</option>
+                        <option value="Caribbean">Caribbean</option>
+                        <option value="North African">North African</option>
+                        <option value="Middle Eastern">Middle Eastern</option>
+                        <option value="European">European</option>
+                    </select>
+                </div>
                 <p class="text-xs text-gray-500">This helps organize suggestions; it cannot determine whether a meal is medically suitable. Follow advice from your clinician or dietitian.</p>
                 <div>
                     <label for="budget" class="block text-sm font-medium text-gray-700">Budget (₦500–₦5000)</label>
@@ -113,6 +129,7 @@
 
     <div id="toast" class="fixed bottom-4 right-4 hidden p-4 rounded-lg shadow-lg text-white max-w-sm"></div>
 
+    <script defer src="./src/scripts/meal-preferences.js"></script>
     <script defer src="./src/scripts/app.js"></script>
 </body>
 
