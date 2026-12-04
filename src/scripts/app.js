@@ -12,6 +12,24 @@ document.addEventListener('DOMContentLoaded', () => {
     supabase = null;
   }
 
+  let firebaseAuth = null;
+  let firestore = null;
+  try {
+    if (!window.firebase || !window.BudgetBellyFirebaseConfig) throw new Error('Firebase is not configured');
+    const firebaseApp = window.firebase.apps.length
+      ? window.firebase.app()
+      : window.firebase.initializeApp(window.BudgetBellyFirebaseConfig);
+    firebaseAuth = firebaseApp.auth();
+    firestore = firebaseApp.firestore();
+    firestore.enablePersistence({ synchronizeTabs: true }).catch(error => {
+      if (error.code !== 'failed-precondition' && error.code !== 'unimplemented') {
+        console.warn('Offline cloud cache is unavailable; local saves remain active.', error);
+      }
+    });
+  } catch (error) {
+    console.warn('Cloud accounts unavailable; local saves remain active.', error);
+  }
+
   const navToggle = document.getElementById('nav-toggle');
   const mobileMenu = document.getElementById('mobile-menu');
   const filterBtn = document.getElementById('filter-btn');
@@ -37,7 +55,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let favoriteFilter = { tag: 'all' };
   let currentUserId = null;
   let currentUser = null;
+  let accountUser = null;
   let profileSyncTimer = null;
+  let journalSyncTimer = null;
   let commentSubscriptions = {};
   let pollingIntervals = {};
 
@@ -50,6 +70,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return [];
     }
   })();
+  let deletedJournalEntries = (() => {
+    try { return JSON.parse(localStorage.getItem('budgetBellyDeletedJournalEntries') || '{}'); }
+    catch { return {}; }
+  })();
 
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>\"']/g, character => ({
@@ -57,8 +81,11 @@ document.addEventListener('DOMContentLoaded', () => {
     })[character]);
   }
 
-  function saveMealJournal() {
+  function saveMealJournal(deletedEntryId = null) {
     localStorage.setItem('budgetBellyMealJournal', JSON.stringify(mealJournal));
+    if (deletedEntryId) deletedJournalEntries[deletedEntryId] = new Date().toISOString();
+    localStorage.setItem('budgetBellyDeletedJournalEntries', JSON.stringify(deletedJournalEntries));
+    scheduleJournalSync();
   }
 
   async function handleBlogSubmit(e) {
@@ -378,24 +405,43 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function initAuth() {
-    if (!supabase) {
-      currentUserId = null;
-      return;
+    if (supabase) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          const { data, error } = await supabase.auth.signInAnonymously();
+          if (error) throw error;
+          currentUser = data.user;
+        } else {
+          currentUser = session.user;
+        }
+        currentUserId = currentUser?.id || null;
+      } catch (error) {
+        currentUserId = null;
+        console.warn('Community sign-in unavailable; local meals and cloud account stay available.', error);
+      }
     }
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      const { data, error } = await supabase.auth.signInAnonymously();
-      if (error) throw error;
-      currentUser = data.user;
-    } else {
-      currentUser = session.user;
+
+    if (firebaseAuth) {
+      await new Promise(resolve => {
+        let unsubscribe = () => {};
+        unsubscribe = firebaseAuth.onAuthStateChanged(user => {
+          accountUser = user;
+          if (user?.emailVerified) switchLocalAccountData(user.uid);
+          updateAccountButton();
+          unsubscribe();
+          resolve();
+        }, error => {
+          console.warn('Could not restore the cloud account; this device remains available.', error);
+          resolve();
+        });
+      });
     }
-    currentUserId = currentUser?.id || null;
     updateAccountButton();
   }
 
   function isPermanentAccount() {
-    return Boolean(currentUser && !currentUser.is_anonymous);
+    return Boolean(accountUser && accountUser.emailVerified);
   }
 
   function collectLocalProfile() {
@@ -421,50 +467,104 @@ document.addEventListener('DOMContentLoaded', () => {
     loadUserState();
   }
 
+  function switchLocalAccountData(uid) {
+    const defaultProfile = {
+      userState: {
+        healthFocus: 'general', cuisine: 'all', budget: 2000,
+        energyLevel: 'normal', ingredients: [], excludeIngredients: false
+      },
+      favorites: [],
+      blacklisted: [],
+      updatedAt: new Date(0).toISOString()
+    };
+    const nextData = window.BudgetBellyAccountDataScope.switchScope(localStorage, uid, {
+      profile: collectLocalProfile(),
+      mealJournal,
+      deletedJournalEntries
+    }, {
+      profile: defaultProfile,
+      mealJournal: [],
+      deletedJournalEntries: {}
+    });
+    applyProfileSnapshot(nextData.profile || defaultProfile);
+    mealJournal = mealJournalApi.normalizeEntries(nextData.mealJournal || []);
+    deletedJournalEntries = nextData.deletedJournalEntries && typeof nextData.deletedJournalEntries === 'object'
+      ? nextData.deletedJournalEntries
+      : {};
+    localStorage.setItem('budgetBellyMealJournal', JSON.stringify(mealJournal));
+    localStorage.setItem('budgetBellyDeletedJournalEntries', JSON.stringify(deletedJournalEntries));
+  }
+
   async function syncProfileFromCloud(refreshView = false) {
-    if (!supabase || !isPermanentAccount() || !currentUserId) return;
-    const { data: savedProfile, error } = await supabase
-      .from('budget_belly_profiles')
-      .select('profile, updated_at')
-      .eq('user_id', currentUserId)
-      .maybeSingle();
-    if (error) throw error;
+    if (!firestore || !isPermanentAccount() || !accountUser.uid) return;
+    const profileRef = firestore.collection('users').doc(accountUser.uid)
+      .collection('private').doc('profile');
+    const profileSnapshot = await profileRef.get();
+    const savedProfile = profileSnapshot.exists ? profileSnapshot.data() : null;
 
     const local = collectLocalProfile();
     if (!savedProfile) {
-      const { error: saveError } = await supabase.from('budget_belly_profiles').upsert({
-        user_id: currentUserId,
-        profile: local,
-        updated_at: local.updatedAt
-      });
-      if (saveError) throw saveError;
+      await profileRef.set({ profile: local, updatedAt: local.updatedAt });
       return;
     }
 
     const merged = window.BudgetBellyProfileSync.mergeProfiles(
       local,
-      { ...savedProfile.profile, updatedAt: savedProfile.updated_at }
+      { ...savedProfile.profile, updatedAt: savedProfile.updatedAt }
     );
     applyProfileSnapshot(merged);
-    const cloudProfile = { ...savedProfile.profile, updatedAt: savedProfile.updated_at };
+    const cloudProfile = { ...savedProfile.profile, updatedAt: savedProfile.updatedAt };
     if (JSON.stringify({ ...merged, updatedAt: '' }) !== JSON.stringify({ ...cloudProfile, updatedAt: '' })) {
-      const { error: saveError } = await supabase.from('budget_belly_profiles').upsert({
-        user_id: currentUserId,
+      await profileRef.set({
         profile: merged,
-        updated_at: merged.updatedAt
+        updatedAt: merged.updatedAt
       });
-      if (saveError) throw saveError;
     }
     if (refreshView) navigate();
   }
 
+  async function syncMealJournalFromCloud() {
+    if (!firestore || !isPermanentAccount() || !accountUser.uid) return;
+    const journalRef = firestore.collection('users').doc(accountUser.uid).collection('mealJournal');
+    const snapshot = await journalRef.get();
+    const remote = snapshot.docs.map(document => ({ ...document.data(), id: document.id }));
+    const merged = window.BudgetBellyMealJournalSync.mergeEntries(
+      mealJournal,
+      remote,
+      deletedJournalEntries
+    );
+    mealJournal = merged.entries.map(({ deleted, ...entry }) => entry);
+    deletedJournalEntries = merged.deletions;
+    localStorage.setItem('budgetBellyMealJournal', JSON.stringify(mealJournal));
+    localStorage.setItem('budgetBellyDeletedJournalEntries', JSON.stringify(deletedJournalEntries));
+
+    for (let start = 0; start < merged.writes.length; start += 450) {
+      const batch = firestore.batch();
+      merged.writes.slice(start, start + 450).forEach(record => {
+        batch.set(journalRef.doc(record.id), record);
+      });
+      await batch.commit();
+    }
+  }
+
   function scheduleProfileSync() {
     clearTimeout(profileSyncTimer);
-    if (!isPermanentAccount() || !supabase) return;
+    if (!isPermanentAccount() || !firestore) return;
     profileSyncTimer = setTimeout(() => {
       syncProfileFromCloud().catch(error => {
         console.warn('Budget Belly cloud sync failed; local preferences are still saved.', error);
         showToast('Saved on this device. Cloud sync will retry when available.', 'error');
+      });
+    }, 700);
+  }
+
+  function scheduleJournalSync() {
+    clearTimeout(journalSyncTimer);
+    if (!isPermanentAccount() || !firestore) return;
+    journalSyncTimer = setTimeout(() => {
+      syncMealJournalFromCloud().catch(error => {
+        console.warn('Budget Belly journal sync failed; the local copy is still saved.', error);
+        showToast('Journal saved on this device. Cloud sync will retry when available.', 'error');
       });
     }, 700);
   }
@@ -478,17 +578,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateAccountButton() {
-    const label = isPermanentAccount() ? 'Account · synced' : 'Save my plan';
+    const label = isPermanentAccount() ? 'Account · signed in' : 'Save my plan';
     ['account-button', 'mobile-account-button'].forEach(id => {
       const button = document.getElementById(id);
       if (button) button.textContent = label;
     });
     const status = document.getElementById('account-status');
     if (status) status.textContent = isPermanentAccount()
-      ? `Signed in as ${currentUser.email || 'your account'}. Your preferences sync when online.`
+      ? `Signed in as ${accountUser.email || 'your account'}. Preferences, favorites, and your meal journal sync when online.`
       : 'Your plan is saved on this device.';
     document.getElementById('signout-account-btn')?.classList.toggle('hidden', !isPermanentAccount());
-    document.getElementById('link-account-form')?.classList.toggle('hidden', isPermanentAccount());
+    document.getElementById('create-account-form')?.classList.toggle('hidden', isPermanentAccount());
     document.getElementById('signin-account-form')?.classList.toggle('hidden', isPermanentAccount());
   }
 
@@ -497,42 +597,41 @@ document.addEventListener('DOMContentLoaded', () => {
     updateAccountButton();
   }
 
-  async function linkCurrentAccount(email) {
-    if (!supabase) throw new Error('Account services are currently unavailable. Your local plan is safe.');
-    if (!currentUser?.is_anonymous) throw new Error('This browser already has a permanent account. Use the sign-in form on another device.');
-    const { error } = await supabase.auth.updateUser(
-      { email: email.trim() },
-      { emailRedirectTo: window.location.href }
-    );
-    if (error) throw error;
-    showToast('Check your email to secure this browser’s account. Your current plan and community identity stay linked.');
+  async function createAccount(email, password) {
+    if (!firebaseAuth) throw new Error('Cloud accounts are not configured yet. Your local plan remains safe.');
+    const credential = await firebaseAuth.createUserWithEmailAndPassword(email.trim(), password);
+    await credential.user.sendEmailVerification();
+    await firebaseAuth.signOut();
+    showToast('Check your email to verify your account, then sign in here or on another device. Your local plan is safe.');
   }
 
-  async function sendAccountSignInLink(email) {
-    if (!supabase) throw new Error('Account services are currently unavailable. Your local plan is safe.');
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: window.location.href, shouldCreateUser: false }
-    });
-    if (error) throw error;
-    showToast('Sign-in link sent. Open it on this device to sync your saved meal plan.');
+  async function signInAccount(email, password) {
+    if (!firebaseAuth || !firestore) throw new Error('Cloud accounts are not configured yet. Your local plan remains safe.');
+    const { user } = await firebaseAuth.signInWithEmailAndPassword(email.trim(), password);
+    if (!user.emailVerified) {
+      await firebaseAuth.signOut();
+      throw new Error('Verify your email first, then sign in again to sync your plan.');
+    }
+    accountUser = user;
+    switchLocalAccountData(user.uid);
+    await syncProfileFromCloud(true);
+    await syncMealJournalFromCloud();
+    document.getElementById('account-modal').classList.add('hidden');
+    updateAccountButton();
+    showToast('Your plan and journal are synced to this account.');
+  }
+
+  async function resetAccountPassword(email) {
+    if (!firebaseAuth) throw new Error('Cloud accounts are not configured yet.');
+    if (!email.trim()) throw new Error('Enter your account email first.');
+    await firebaseAuth.sendPasswordResetEmail(email.trim());
+    showToast('Password reset email sent.');
   }
 
   async function signOutAccount() {
-    if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
-    if (error) return showToast(error.message, 'error');
-    currentUser = null;
-    currentUserId = null;
-    try {
-      const { data, error: anonymousError } = await supabase.auth.signInAnonymously();
-      if (!anonymousError) {
-        currentUser = data.user;
-        currentUserId = data.user.id;
-      }
-    } catch (anonymousError) {
-      console.warn('Anonymous community session unavailable after sign-out.', anonymousError);
-    }
+    if (!firebaseAuth) return;
+    await firebaseAuth.signOut();
+    accountUser = null;
     updateAccountButton();
     showToast('Signed out. This device’s saved meal plan remains available.');
   }
@@ -1037,7 +1136,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateAccountButton();
     if (isPermanentAccount()) {
       try {
-        await syncProfileFromCloud(true);
+        await Promise.all([syncProfileFromCloud(true), syncMealJournalFromCloud()]);
       } catch (error) {
         console.warn('Could not load the cloud meal plan; local preferences remain available.', error);
         showToast('Could not sync this account yet. Your device copy is safe.', 'error');
@@ -1064,25 +1163,41 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('account-modal').addEventListener('click', event => {
     if (event.target.id === 'account-modal') event.currentTarget.classList.add('hidden');
   });
-  document.getElementById('link-account-form').addEventListener('submit', async event => {
+  document.getElementById('create-account-form').addEventListener('submit', async event => {
     event.preventDefault();
     try {
-      await linkCurrentAccount(document.getElementById('link-account-email').value);
+      await createAccount(
+        document.getElementById('create-account-email').value,
+        document.getElementById('create-account-password').value
+      );
     } catch (error) {
-      showToast(error.message || 'Could not link this account.', 'error');
+      showToast(error.message || 'Could not create this account.', 'error');
     }
   });
   document.getElementById('signin-account-form').addEventListener('submit', async event => {
     event.preventDefault();
     try {
-      await sendAccountSignInLink(document.getElementById('signin-account-email').value);
+      await signInAccount(
+        document.getElementById('signin-account-email').value,
+        document.getElementById('signin-account-password').value
+      );
     } catch (error) {
-      showToast(error.message || 'Could not send a sign-in link.', 'error');
+      showToast(error.message || 'Could not sign in to this account.', 'error');
+    }
+  });
+  document.getElementById('reset-account-password').addEventListener('click', async () => {
+    try {
+      await resetAccountPassword(document.getElementById('signin-account-email').value);
+    } catch (error) {
+      showToast(error.message || 'Could not send a password reset email.', 'error');
     }
   });
   document.getElementById('signout-account-btn').addEventListener('click', signOutAccount);
   window.addEventListener('focus', () => {
-    if (isPermanentAccount()) syncProfileFromCloud(true).catch(error => console.warn('Profile refresh failed.', error));
+    if (isPermanentAccount()) {
+      syncProfileFromCloud(true).catch(error => console.warn('Profile refresh failed.', error));
+      syncMealJournalFromCloud().catch(error => console.warn('Journal refresh failed.', error));
+    }
   });
 
   filterBtn.addEventListener('click', () => {
@@ -1360,7 +1475,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <button onclick="history.back()" class="text-teal-200 hover:text-white text-sm">Back</button>
       </header>
       <div class="rounded-b-lg bg-white p-6 shadow-md">
-        <p class="mb-5 text-sm text-gray-600">Log meals and personal notes on this device. Entries stay in this browser’s local storage, are not encrypted by Budget Belly, and are not uploaded. Anyone with access to this browser profile may be able to read them, so avoid notes you do not want stored here.</p>
+        <p class="mb-5 text-sm text-gray-600">Your journal is saved on this device. If you create an account and verify your email, it also syncs privately to that account so you can use it on your other devices. Entries are personal notes, not medical records; avoid details you do not want stored in this browser or cloud account.</p>
         <form id="meal-journal-form" class="mb-8 grid grid-cols-1 gap-4 rounded-xl bg-teal-50 p-4 sm:grid-cols-2">
           <div>
             <label for="journal-meal" class="mb-1 block text-sm font-medium text-gray-800">Meal or snack</label>
@@ -1707,7 +1822,7 @@ document.addEventListener('DOMContentLoaded', () => {
           });
           mealJournal = mealJournalApi.addEntry(mealJournal, entry);
           saveMealJournal();
-          showToast('Journal entry saved on this device.');
+          showToast(isPermanentAccount() ? 'Journal entry saved and syncing.' : 'Journal entry saved on this device.');
           navigate();
         } catch (error) {
           showToast(error.message || 'Could not save this entry.', 'error');
@@ -1717,8 +1832,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('.delete-journal-entry').forEach(button => {
       button.addEventListener('click', () => {
-        mealJournal = mealJournalApi.removeEntry(mealJournal, button.dataset.entryId);
-        saveMealJournal();
+        const entryId = button.dataset.entryId;
+        mealJournal = mealJournalApi.removeEntry(mealJournal, entryId);
+        saveMealJournal(entryId);
         showToast('Journal entry deleted.');
         navigate();
       });

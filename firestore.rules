@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/private/{documentId} {
+      allow read: if request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && documentId == 'profile';
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && documentId == 'profile'
+        && request.resource.data.keys().hasOnly(['profile', 'updatedAt'])
+        && request.resource.data.updatedAt is string
+        && request.resource.data.profile is map
+        && request.resource.data.profile.keys().hasOnly([
+          'userState', 'favorites', 'blacklisted', 'updatedAt'
+        ])
+        && request.resource.data.profile.userState is map
+        && request.resource.data.profile.favorites is list
+        && request.resource.data.profile.favorites.size() <= 500
+        && request.resource.data.profile.blacklisted is list
+        && request.resource.data.profile.blacklisted.size() <= 500;
+      allow delete: if false;
+    }
+
+    match /users/{userId}/mealJournal/{entryId} {
+      allow read: if request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly([
+          'id', 'mealName', 'loggedAt', 'response', 'note', 'updatedAt', 'deleted'
+        ])
+        && request.resource.data.id == entryId
+        && request.resource.data.updatedAt is string
+        && request.resource.data.deleted is bool
+        && (request.resource.data.deleted == true
+          || (request.resource.data.mealName is string
+            && request.resource.data.mealName.size() <= 100
+            && request.resource.data.note is string
+            && request.resource.data.note.size() <= 500
+            && request.resource.data.response is string
+            && request.resource.data.response.size() <= 32
+            && request.resource.data.loggedAt is string));
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

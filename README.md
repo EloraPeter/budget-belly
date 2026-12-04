@@ -1,48 +1,65 @@
 # Budget Belly
 
-Budget Belly is a browser-based meal discovery and planning app for people who need affordable food options. It includes meal discovery, favorites, a device-only meal journal, community recipes and stories, curated links to food blogs, and filters. The bundled menu combines West African meals with globally inspired options; naira costs are estimates that can vary by location and market.
+Budget Belly helps people find affordable meals that fit their tastes, ingredients, cooking time, and food preferences. It includes globally inspired recipes, a personal meal journal, favorites, community recipes and stories, and links to independent food publishers. Costs are estimates and may vary by location and market.
+
+Food preferences are suggestions, not medical filters or safety claims. A recipe, budget, or ingredient list cannot determine whether a meal is suitable for an ulcer, high blood pressure, diabetes, or another condition. Follow guidance from a qualified clinician or dietitian. The wellbeing guide links to [NIDDK ulcer nutrition guidance](https://www.niddk.nih.gov/health-information/digestive-diseases/peptic-ulcers-stomach-ulcers/eating-diet-nutrition), [CDC diabetes meal planning](https://www.cdc.gov/diabetes/healthy-eating/diabetes-meal-planning.html), and the [NHLBI DASH eating plan](https://www.nhlbi.nih.gov/health/dash-eating-plan).
 
 ## Run locally
 
-The project is served as static files and has no frontend build step.
+The app is static HTML, CSS, and JavaScript; there is no frontend build step.
 
-1. Clone this repository and open its root directory.
+1. Clone the repository and open its root directory.
 2. Start a static server, for example:
+
    ```bash
    npx live-server --entry-file=index.html
    ```
+
 3. Open the local URL printed by the server.
 
-The page loads Tailwind CSS and the Supabase JavaScript client from CDNs. Community recipes, blogs, and sign-in use the existing Supabase project when available; bundled recipes and browser-local preferences/favorites remain available if those services are offline. A visitor starts with an anonymous session. They can link an email to that session to keep its community identity, then request passwordless sign-in links on other devices. Preferences, favorites, and temporary meal skips sync to a private per-user profile after the database migration below is applied. No new Firebase project or scheduled job is needed. Supabase remains the current backend for community features; moving all of that data to a self-hosted Prisma/PostgreSQL API would be a separate migration.
+The bundled meals, preferences, favorites, and journal remain available in the browser. Community recipes, stories, comments, and media still use the existing Supabase project. If that service is unavailable, the local meal planner and journal remain usable.
 
-Food preferences prioritize recipes with explicit preparation ideas (for example, keeping salty sauces separate or choosing unsalted beans). They are not medical filters or safety claims. Recipes and local-currency prices are starting points and can vary by market. A budget, ingredient list, or preference cannot establish that a meal is suitable for an ulcer, high blood pressure, diabetes, or another condition. Follow an individual plan from a qualified clinician or dietitian. The wellbeing guide links to [NIDDK ulcer nutrition guidance](https://www.niddk.nih.gov/health-information/digestive-diseases/peptic-ulcers-stomach-ulcers/eating-diet-nutrition), [CDC diabetes meal planning](https://www.cdc.gov/diabetes/healthy-eating/diabetes-meal-planning.html), and the [NHLBI DASH eating plan](https://www.nhlbi.nih.gov/health/dash-eating-plan).
+## Accounts and cross-device sync
 
-The meal journal stores entries in this browser’s local storage and stays on this device. It is not encrypted by the app, is not included in cloud profile sync, and can be seen by anyone with access to the same browser profile. Avoid recording details you do not want stored on this device. Clearing browser data removes the entries.
+The Budget-Belly Firebase web app is registered as `budget-belly`. Once the Firebase setup below is complete, users can create a verified email/password account. Preferences, favorites, temporary meal skips, and the meal journal sync to that account. The app keeps local copies and reports sync failures without deleting those copies.
 
-The Blogs page links to independent recipe publishers rather than copying their recipes. Open each publisher’s page for its full ingredients and instructions; availability, adaptations, and prices may differ locally.
+Firebase web configuration is in [`src/scripts/firebase-config.js`](src/scripts/firebase-config.js). Firebase web API keys identify a web app and are expected to be visible in a browser; Firestore access is restricted by [`firestore.rules`](firestore.rules), which allows verified users to access only their own profile and journal documents. Never add service-account credentials or private server keys to this static site.
+
+Before accounts and sync work on GitHub Pages:
+
+1. In Firebase Authentication, enable **Email/Password** sign-in and add `elorapeter.github.io` under **Authorized domains**. Add `localhost` if you test locally.
+2. Open the [Cloud Firestore API page for Budget Belly](https://console.cloud.google.com/apis/library/firestore.googleapis.com?project=budget-belly) and enable the API.
+3. Create the default Cloud Firestore database in `europe-west1`. Keep deletion protection enabled.
+4. From this repository root, deploy the owner-only database rules:
+
+   ```bash
+   firebase deploy --only firestore:rules --project budget-belly
+   ```
+
+5. Test account creation, email verification, sign-in, password reset, and syncing on a second browser/device.
+
+If Firebase is not set up yet, account actions show an error and the local copy remains available. The meal journal is personal information: entries are not medical records, and users should avoid notes they do not want stored in their browser or cloud account.
+
+## Data migration status
+
+Private account data now targets Firebase. Existing Supabase community features have not yet been migrated; they still rely on the current Supabase project, which may be paused. Existing Supabase accounts and community records are not automatically transferred to Firebase. Do not delete or replace the old project until its data has been reviewed and a migration plan is confirmed.
+
+A database backup was present in the public Git history. Treat its contents as exposed and rotate any credentials it contained. Removing a file from the latest branch does not erase earlier history. Database backup files are excluded from the current repository.
 
 ## Main files
 
-- `index.html` — app shell and navigation
-- `src/scripts/app.js` — page interactions and data access
-- `src/scripts/meal-preferences.js` — cuisine and preparation preference matching
-- `src/scripts/meal-journal.js` — private browser-local meal journal operations
-- `src/scripts/food-blog-guides.js` — attributed links to independent food blogs
-- `src/styles/main.css` — application styling
-- `public/data/meals.json` — bundled meal data
-- `public/images/` — logos and food imagery
+- `index.html` — app shell, account forms, and navigation
+- `src/scripts/app.js` — app interactions, Firebase account sync, and community access
+- `src/scripts/firebase-config.js` — public Firebase web-app configuration
+- `src/scripts/profile-sync.js` — merge rules for preferences and favorites
+- `src/scripts/meal-journal.js` — local meal journal validation and operations
+- `src/scripts/meal-journal-sync.js` — cross-device journal merge and deletion handling
+- `firestore.rules` — owner-only access for private profile and journal data
+- `public/data/meals.json` — bundled recipe data
+- `public/images/` — branding and food imagery
 
-## Enable accounts and cross-device sync
+## Checks
 
-The account UI is optional. To enable it on the current Supabase project:
-
-1. In Supabase Authentication, enable anonymous sign-ins, email sign-ins, and manual identity linking.
-2. Add the GitHub Pages address and any local development address to the allowed redirect URLs. Keep the existing public project URL and anon key in the frontend; never put a service-role key in the repository.
-3. Apply [`supabase/migrations/20261202000000_budget_belly_profile_sync.sql`](supabase/migrations/20261202000000_budget_belly_profile_sync.sql) to create the private profile table and owner-only policies.
-4. Test linking a new email on the current browser. Verify the email, then open the sign-in link on a second device. Preferences and favorites merge with the cloud copy; the newest preference settings win.
-
-Email confirmation behavior depends on the project’s Auth email configuration. Until the SQL migration and Auth settings are active, local preferences remain usable and the account UI reports sync errors without deleting the local copy.
-
-## Current limitations
-
-The local meal experience, journal, and curated food-blog links work without a backend, but community content and cloud accounts still depend on the existing Supabase project and its policies. Database backups are intentionally excluded from this repository. A backup was present in the public Git history, so treat its contents as exposed and review whether credentials or personal data need to be rotated or notified about. Removing the file from the current branch does not erase earlier Git history. Existing hosted Supabase data has not been exported or migrated by this repository change.
+```bash
+npm test
+```

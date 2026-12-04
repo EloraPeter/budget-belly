@@ -137,20 +137,25 @@
                 </div>
                 <button id="close-account-btn" type="button" class="text-gray-500 hover:text-gray-900" aria-label="Close account dialog">✕</button>
             </div>
-            <form id="link-account-form" class="space-y-3">
-                <p class="text-sm text-gray-700">Add an email to keep this browser’s saved preferences and community identity, then use a sign-in link on your other devices.</p>
-                <label for="link-account-email" class="block text-sm font-medium text-gray-700">Email address</label>
-                <input id="link-account-email" type="email" autocomplete="email" required class="w-full border border-gray-300 rounded p-3" placeholder="you@example.com">
-                <button class="w-full bg-teal-700 text-white rounded p-3 hover:bg-teal-800" type="submit">Email me a sign-in link</button>
+            <form id="create-account-form" class="space-y-3">
+                <p class="text-sm text-gray-700">Create a secure account to sync your meal preferences, favorites, and journal across your devices. Your current device copy stays here while you set this up.</p>
+                <label for="create-account-email" class="block text-sm font-medium text-gray-700">Email address</label>
+                <input id="create-account-email" type="email" autocomplete="email" required class="w-full border border-gray-300 rounded p-3" placeholder="you@example.com">
+                <label for="create-account-password" class="block text-sm font-medium text-gray-700">Password</label>
+                <input id="create-account-password" type="password" autocomplete="new-password" minlength="8" required class="w-full border border-gray-300 rounded p-3" placeholder="At least 8 characters">
+                <button class="w-full bg-teal-700 text-white rounded p-3 hover:bg-teal-800" type="submit">Create account</button>
             </form>
             <form id="signin-account-form" class="space-y-3 border-t border-gray-200 mt-5 pt-5">
                 <h3 class="font-semibold text-gray-900">Already have an account?</h3>
                 <label for="signin-account-email" class="block text-sm font-medium text-gray-700">Email address</label>
                 <input id="signin-account-email" type="email" autocomplete="email" required class="w-full border border-gray-300 rounded p-3" placeholder="you@example.com">
-                <button class="w-full border border-teal-700 text-teal-800 rounded p-3 hover:bg-teal-50" type="submit">Send sign-in link</button>
+                <label for="signin-account-password" class="block text-sm font-medium text-gray-700">Password</label>
+                <input id="signin-account-password" type="password" autocomplete="current-password" required class="w-full border border-gray-300 rounded p-3">
+                <button class="w-full border border-teal-700 text-teal-800 rounded p-3 hover:bg-teal-50" type="submit">Sign in and sync</button>
+                <button id="reset-account-password" class="w-full text-sm text-teal-800 underline" type="button">Forgot password?</button>
             </form>
             <button id="signout-account-btn" class="hidden w-full mt-4 text-sm text-gray-600 underline" type="button">Sign out</button>
-            <p class="text-xs text-gray-500 mt-4">Cloud sync is optional. Your meal preferences, favorites, and temporary skips remain on this device if you stay signed out.</p>
+            <p class="text-xs text-gray-500 mt-4">Cloud sync is optional. If you stay signed out, your preferences, favorites, skips, and journal remain on this device.</p>
         </section>
     </div>
     <main id="main-content" class="container mx-auto p-4">
@@ -159,9 +164,15 @@
 
     <div id="toast" class="fixed bottom-4 right-4 hidden p-4 rounded-lg shadow-lg text-white max-w-sm"></div>
 
+    <script defer src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+    <script defer src="./src/scripts/firebase-config.js"></script>
+    <script defer src="./src/scripts/account-data-scope.js"></script>
     <script defer src="./src/scripts/meal-preferences.js"></script>
     <script defer src="./src/scripts/profile-sync.js"></script>
     <script defer src="./src/scripts/meal-journal.js"></script>
+    <script defer src="./src/scripts/meal-journal-sync.js"></script>
     <script defer src="./src/scripts/food-blog-guides.js"></script>
     <script defer src="./src/scripts/app.js"></script>
 </body>

@@ -7,11 +7,14 @@ const meals = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/me
 const { matchesCuisine, matchesFoodPreference } = require('../src/scripts/meal-preferences.js');
 const { mergeProfiles } = require('../src/scripts/profile-sync.js');
 const journal = require('../src/scripts/meal-journal.js');
+const { mergeEntries: mergeJournalEntries } = require('../src/scripts/meal-journal-sync.js');
+const { switchScope } = require('../src/scripts/account-data-scope.js');
 require('../src/scripts/food-blog-guides.js');
 const foodBlogGuides = global.BudgetBellyFoodBlogGuides;
 const app = fs.readFileSync(path.join(__dirname, '../src/scripts/app.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const profileMigration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202000000_budget_belly_profile_sync.sql'), 'utf8');
+const firestoreRules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8');
+const firebaseConfig = fs.readFileSync(path.join(__dirname, '../src/scripts/firebase-config.js'), 'utf8');
 
 test('bundled meals have usable budget, time, ingredient, and tag data', () => {
   assert.ok(meals.length >= 10);
@@ -68,20 +71,26 @@ test('profile sync uses local preferences when they are newer and drops expired 
   assert.deepEqual(merged.blacklisted, []);
 });
 
-test('account UI links anonymous sessions and offers returning-user email sign-in', () => {
-  assert.match(html, /id="link-account-form"/);
+test('account UI offers verified Firebase accounts and returning-user sign-in', () => {
+  assert.match(html, /id="create-account-form"/);
   assert.match(html, /id="signin-account-form"/);
+  assert.match(html, /firebase-auth-compat\.js/);
+  assert.match(app, /createUserWithEmailAndPassword/);
+  assert.match(app, /signInWithEmailAndPassword/);
+  assert.match(app, /sendPasswordResetEmail/);
+  assert.match(app, /syncMealJournalFromCloud/);
   assert.match(html, /src="\.\/src\/scripts\/profile-sync\.js"/);
-  assert.match(app, /supabase\.auth\.updateUser\(/);
-  assert.match(app, /supabase\.auth\.signInWithOtp\(/);
   assert.match(app, /syncProfileFromCloud/);
+  assert.match(firebaseConfig, /projectId: 'budget-belly'/);
 });
 
-test('cloud meal profiles have owner-only policies and block anonymous sessions', () => {
-  assert.match(profileMigration, /enable row level security/i);
-  assert.match(profileMigration, /auth\.uid\(\)/i);
-  assert.match(profileMigration, /is_anonymous/i);
-  assert.match(profileMigration, /revoke all on public\.budget_belly_profiles from anon/i);
+test('Firebase rules restrict profile and journal access to verified owners', () => {
+  assert.match(firestoreRules, /request\.auth\.uid == userId/);
+  assert.match(firestoreRules, /request\.auth\.token\.email_verified == true/);
+  assert.match(firestoreRules, /match \/users\/\{userId\}\/private\/\{documentId\}/);
+  assert.match(firestoreRules, /match \/users\/\{userId\}\/mealJournal\/\{entryId\}/);
+  assert.match(firestoreRules, /allow delete: if false/);
+  assert.match(firestoreRules, /allow read, write: if false/);
 });
 
 test('the menu includes a wider range of global cuisines and preference-tagged recipes', () => {
@@ -114,13 +123,51 @@ test('the private meal journal validates, sorts, and deletes local entries', () 
   assert.deepEqual(journal.removeEntry(saved, 'second').map(entry => entry.id), ['first']);
 });
 
+test('journal sync merges remote entries and keeps newer deletions as tombstones', () => {
+  const now = new Date('2026-12-04T12:00:00.000Z');
+  const local = journal.createEntry({ mealName: 'Rice', loggedAt: '2026-12-04T10:00:00.000Z' }, { id: 'local', now });
+  const remote = { id: 'remote', mealName: 'Soup', loggedAt: '2026-12-04T11:00:00.000Z', response: 'not-noted', note: '', updatedAt: '2026-12-04T11:00:00.000Z', deleted: false };
+  const merged = mergeJournalEntries([local], [remote], { stale: '2026-12-04T11:30:00.000Z' }, now);
+
+  assert.deepEqual(merged.entries.map(entry => entry.id), ['remote', 'local']);
+  assert.equal(merged.deletions.stale, '2026-12-04T11:30:00.000Z');
+  assert.ok(merged.writes.some(entry => entry.id === 'stale' && entry.deleted));
+});
+
+test('newer journal tombstones remove older cloud copies without restoring them', () => {
+  const cloud = { id: 'meal', mealName: 'Old', loggedAt: '2026-12-04T09:00:00.000Z', response: 'not-noted', note: '', updatedAt: '2026-12-04T09:00:00.000Z', deleted: false };
+  const merged = mergeJournalEntries([], [cloud], { meal: '2026-12-04T10:00:00.000Z' });
+  assert.deepEqual(merged.entries, []);
+  assert.equal(merged.deletions.meal, '2026-12-04T10:00:00.000Z');
+  assert.equal(merged.writes[0].deleted, true);
+});
+
+test('journal sync avoids rewriting unchanged cloud entries', () => {
+  const entry = { id: 'same', mealName: 'Porridge', loggedAt: '2026-12-04T09:00:00.000Z', response: 'not-noted', note: '', updatedAt: '2026-12-04T10:00:00.000Z', deleted: false };
+  const merged = mergeJournalEntries([entry], [entry]);
+  assert.deepEqual(merged.writes, []);
+});
+
+test('local meal data is kept separate when users change accounts on one device', () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value))
+  };
+  const empty = { profile: { favorites: [] }, mealJournal: [], deletedJournalEntries: {} };
+  const firstAccount = { profile: { favorites: ['Rice'] }, mealJournal: [{ id: 'meal-a' }], deletedJournalEntries: {} };
+  assert.equal(switchScope(storage, 'user-a', firstAccount, empty), firstAccount);
+  assert.deepEqual(switchScope(storage, 'user-b', firstAccount, empty), empty);
+  assert.deepEqual(switchScope(storage, 'user-a', empty, empty), firstAccount);
+});
+
 test('food blog recommendations link to external publishers without copying full recipes', () => {
   assert.ok(foodBlogGuides.length >= 6);
   assert.ok(foodBlogGuides.every(guide => guide.title && guide.publisher && guide.region && guide.url.startsWith('https://')));
 });
 
-test('journal and wellbeing pages use private, non-diagnostic copy', () => {
-  assert.match(app, /not encrypted by Budget Belly, and are not uploaded/);
+test('journal and wellbeing pages describe account sync without health claims', () => {
+  assert.match(app, /syncs privately to that account/);
   assert.match(app, /cannot diagnose a condition/);
   assert.match(app, /NIDDK/);
   assert.match(app, /CDC/);

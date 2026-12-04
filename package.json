@@ -1,12 +1,19 @@
 {
   "name": "budget-belly",
   "version": "1.0.0",
-  "description": "Budget-conscious meal discovery and planning with personal food preferences and community recipes.",
+  "description": "Affordable global meal discovery, food preferences, journaling, and optional Firebase sync.",
   "main": "index.js",
   "scripts": {
     "test": "node tests/meals.test.cjs"
   },
-  "keywords": [],
+  "keywords": [
+    "budget-food",
+    "healthy-eating",
+    "meal-planning",
+    "recipe-discovery",
+    "food-preferences",
+    "firebase"
+  ],
   "author": "",
   "license": "ISC",
   "devDependencies": {
