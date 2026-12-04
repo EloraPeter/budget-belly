@@ -812,15 +812,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function handleRecipeSubmit(e) {
     e.preventDefault();
-    const name = document.getElementById('recipe-name').value.trim();
-    const ingredients = document.getElementById('recipe-ingredients').value.split(',').map(i => i.trim());
-    const steps = document.getElementById('recipe-steps').value.trim();
-    const painLevel = document.getElementById('recipe-pain-level').value;
-    const budget = parseInt(document.getElementById('recipe-budget').value);
-    const time = parseInt(document.getElementById('recipe-time').value);
-    const imageFile = document.getElementById('recipe-image').files[0];
-    const videoFile = document.getElementById('recipe-video').files[0];
-    const username = document.getElementById('recipe-username').value.trim() || 'Anonymous';
+    const name = document.getElementById('meal-name').value.trim();
+    const ingredients = document.getElementById('meal-ingredients').value.split(',').map(i => i.trim()).filter(Boolean);
+    const steps = document.getElementById('meal-steps').value.trim();
+    const painLevel = document.getElementById('meal-pain-level').value;
+    const budget = parseInt(document.getElementById('meal-budget').value, 10);
+    const time = parseInt(document.getElementById('meal-time').value, 10);
+    const imageFile = document.getElementById('meal-image').files[0];
+    const videoFile = document.getElementById('meal-video').files[0];
+    const username = document.getElementById('meal-username').value.trim() || 'Anonymous';
 
     if (!name || !ingredients.length || !steps || !painLevel || !budget || !time) {
       showToast('Please fill in all required fields.', 'error');
@@ -855,9 +855,9 @@ document.addEventListener('DOMContentLoaded', () => {
         steps,
         pain_level: painLevel,
         budget,
-        time,
-        image: imageUrl,
-        video: videoUrl,
+        time_to_cook: time,
+        image_url: imageUrl,
+        video_url: videoUrl,
         tags: [budget < 2000 ? 'low-cost' : 'moderate-cost']
       }).select().single();
       if (error) throw error;

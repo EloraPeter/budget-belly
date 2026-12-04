@@ -12,6 +12,12 @@ const { switchScope } = require('../src/scripts/account-data-scope.js');
 require('../src/scripts/food-blog-guides.js');
 const foodBlogGuides = global.BudgetBellyFoodBlogGuides;
 const app = fs.readFileSync(path.join(__dirname, '../src/scripts/app.js'), 'utf8');
+const addMealStart = app.indexOf("'/add-meal':");
+const addMealEnd = app.indexOf("'/my-log':", addMealStart);
+const addMealPage = app.slice(addMealStart, addMealEnd);
+const recipeSubmitStart = app.indexOf('async function handleRecipeSubmit');
+const recipeSubmitEnd = app.indexOf('async function toggleLike', recipeSubmitStart);
+const recipeSubmit = app.slice(recipeSubmitStart, recipeSubmitEnd);
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const firestoreRules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8');
 const firebaseConfig = fs.readFileSync(path.join(__dirname, '../src/scripts/firebase-config.js'), 'utf8');
@@ -82,6 +88,16 @@ test('account UI offers verified Firebase accounts and returning-user sign-in', 
   assert.match(html, /src="\.\/src\/scripts\/profile-sync\.js"/);
   assert.match(app, /syncProfileFromCloud/);
   assert.match(firebaseConfig, /projectId: 'budget-belly'/);
+});
+
+test('meal submission reads the Add a Meal fields and stores fields used by the feed', () => {
+  for (const id of ['meal-name', 'meal-ingredients', 'meal-steps', 'meal-pain-level', 'meal-budget', 'meal-time', 'meal-image', 'meal-video', 'meal-username']) {
+    assert.match(addMealPage, new RegExp(`id="${id}"`), `Add a Meal page should render ${id}`);
+    assert.ok(recipeSubmit.includes(`getElementById('${id}')`), `submission should read ${id}`);
+  }
+  assert.match(recipeSubmit, /time_to_cook:\s*time/);
+  assert.match(recipeSubmit, /image_url:\s*imageUrl/);
+  assert.match(recipeSubmit, /video_url:\s*videoUrl/);
 });
 
 test('Firebase rules restrict profile and journal access to verified owners', () => {
