@@ -10,7 +10,8 @@
       mealName: mealName.slice(0, 100),
       loggedAt,
       response: String(input.response || 'not-noted').slice(0, 32),
-      note: String(input.note || '').trim().slice(0, MAX_NOTE_LENGTH)
+      note: String(input.note || '').trim().slice(0, MAX_NOTE_LENGTH),
+      updatedAt: now.toISOString()
     };
   }
 
